@@ -1,9 +1,25 @@
+import 'dart:ui' as ui;
+
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import 'screens/splash/splash_screen.dart';
 
-void main() {
-  runApp(const MakkahTuraApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await EasyLocalization.ensureInitialized();
+
+  runApp(
+    EasyLocalization(
+      supportedLocales: const [Locale('ar'), Locale('en')],
+      path: 'assets/translations',
+      fallbackLocale: const Locale('ar'),
+      startLocale: const Locale('ar'),
+      saveLocale: true,
+      child: const MakkahTuraApp(),
+    ),
+  );
 }
 
 class MakkahTuraApp extends StatelessWidget {
@@ -14,7 +30,22 @@ class MakkahTuraApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'مكة تُرى',
+
       theme: ThemeData(useMaterial3: true, fontFamily: 'Arial'),
+
+      localizationsDelegates: context.localizationDelegates,
+      supportedLocales: context.supportedLocales,
+      locale: context.locale,
+
+      builder: (context, child) {
+        final isArabic = context.locale.languageCode == 'ar';
+
+        return Directionality(
+          textDirection: isArabic ? ui.TextDirection.rtl : ui.TextDirection.ltr,
+          child: child!,
+        );
+      },
+
       home: const SplashScreen(),
     );
   }

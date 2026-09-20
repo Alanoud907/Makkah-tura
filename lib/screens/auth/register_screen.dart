@@ -1,3 +1,6 @@
+import 'dart:ui' as ui;
+
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../services/auth_service.dart';
@@ -18,6 +21,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
   bool _isLoading = false;
+
+  bool get _isArabic => context.locale.languageCode == 'ar';
+
+  ui.TextDirection get _textDirection =>
+      _isArabic ? ui.TextDirection.rtl : ui.TextDirection.ltr;
 
   @override
   void dispose() {
@@ -42,17 +50,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
         email.isEmpty ||
         password.isEmpty ||
         confirmPassword.isEmpty) {
-      _showMessage('فضلاً أكمل جميع البيانات');
+      _showMessage('register_validation'.tr());
       return;
     }
 
     if (password != confirmPassword) {
-      _showMessage('كلمتا المرور غير متطابقتين');
+      _showMessage('password_mismatch'.tr());
       return;
     }
 
     if (password.length < 6) {
-      _showMessage('كلمة المرور يجب أن تكون 6 أحرف على الأقل');
+      _showMessage('password_min_length'.tr());
       return;
     }
 
@@ -69,9 +77,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
       if (!mounted) return;
 
-      _showMessage('تم إنشاء الحساب بنجاح');
+      _showMessage('register_success'.tr());
 
-      // الانتقال لاختيار نوع المستخدم
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
@@ -101,251 +108,281 @@ class _RegisterScreenState extends State<RegisterScreen> {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
 
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message, textDirection: TextDirection.rtl)),
+      SnackBar(
+        content: Directionality(
+          textDirection: _textDirection,
+          child: Text(
+            message,
+            textAlign: _isArabic ? TextAlign.right : TextAlign.left,
+          ),
+        ),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8F7F2),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 25),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SizedBox(height: 15),
+    return Directionality(
+      textDirection: _textDirection,
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF8F7F2),
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 25),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: 15),
 
-              // زر الرجوع
-              Align(
-                alignment: Alignment.topRight,
-                child: IconButton(
-                  onPressed: _isLoading
-                      ? null
-                      : () {
-                          Navigator.pop(context);
-                        },
-                  icon: const Icon(
-                    Icons.arrow_forward_rounded,
-                    color: Color(0xFF287D5A),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 5),
-
-              // الشعار
-              Center(
-                child: Container(
-                  width: 85,
-                  height: 85,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF287D5A),
-                    borderRadius: BorderRadius.circular(28),
-                  ),
-                  child: const Icon(
-                    Icons.location_on_rounded,
-                    color: Color(0xFFD8B45A),
-                    size: 50,
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 20),
-
-              const Text(
-                'إنشاء حساب',
-                textDirection: TextDirection.rtl,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF287D5A),
-                ),
-              ),
-
-              const SizedBox(height: 8),
-
-              const Text(
-                'أنشئ حسابك وابدأ باكتشاف مكة',
-                textDirection: TextDirection.rtl,
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 15, color: Color(0xFF777777)),
-              ),
-
-              const SizedBox(height: 30),
-
-              // الاسم
-              _buildLabel('الاسم'),
-
-              const SizedBox(height: 8),
-
-              TextField(
-                controller: _nameController,
-                enabled: !_isLoading,
-                textDirection: TextDirection.rtl,
-                decoration: _inputDecoration(
-                  hint: 'أدخل اسمك',
-                  icon: Icons.person_outline_rounded,
-                ),
-              ),
-
-              const SizedBox(height: 18),
-
-              // البريد
-              _buildLabel('البريد الإلكتروني'),
-
-              const SizedBox(height: 8),
-
-              TextField(
-                controller: _emailController,
-                enabled: !_isLoading,
-                keyboardType: TextInputType.emailAddress,
-                textDirection: TextDirection.ltr,
-                decoration: _inputDecoration(
-                  hint: 'example@email.com',
-                  icon: Icons.email_outlined,
-                ),
-              ),
-
-              const SizedBox(height: 18),
-
-              // كلمة المرور
-              _buildLabel('كلمة المرور'),
-
-              const SizedBox(height: 8),
-
-              TextField(
-                controller: _passwordController,
-                enabled: !_isLoading,
-                obscureText: _obscurePassword,
-                textDirection: TextDirection.ltr,
-                decoration: _inputDecoration(
-                  hint: 'أدخل كلمة المرور',
-                  icon: Icons.lock_outline_rounded,
-                  suffixIcon: IconButton(
-                    onPressed: _isLoading
-                        ? null
-                        : () {
-                            setState(() {
-                              _obscurePassword = !_obscurePassword;
-                            });
-                          },
-                    icon: Icon(
-                      _obscurePassword
-                          ? Icons.visibility_off_outlined
-                          : Icons.visibility_outlined,
-                      color: const Color(0xFF777777),
-                    ),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 18),
-
-              // تأكيد كلمة المرور
-              _buildLabel('تأكيد كلمة المرور'),
-
-              const SizedBox(height: 8),
-
-              TextField(
-                controller: _confirmPasswordController,
-                enabled: !_isLoading,
-                obscureText: _obscureConfirmPassword,
-                textDirection: TextDirection.ltr,
-                decoration: _inputDecoration(
-                  hint: 'أعد إدخال كلمة المرور',
-                  icon: Icons.lock_reset_outlined,
-                  suffixIcon: IconButton(
-                    onPressed: _isLoading
-                        ? null
-                        : () {
-                            setState(() {
-                              _obscureConfirmPassword =
-                                  !_obscureConfirmPassword;
-                            });
-                          },
-                    icon: Icon(
-                      _obscureConfirmPassword
-                          ? Icons.visibility_off_outlined
-                          : Icons.visibility_outlined,
-                      color: const Color(0xFF777777),
-                    ),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 28),
-
-              // إنشاء الحساب
-              SizedBox(
-                height: 55,
-                child: ElevatedButton(
-                  onPressed: _isLoading ? null : _register,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF287D5A),
-                    foregroundColor: Colors.white,
-                    disabledBackgroundColor: const Color(0xFF287D5A)
-                        .withValues(alpha: 0.6),
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  child: _isLoading
-                      ? const SizedBox(
-                          width: 24,
-                          height: 24,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              Colors.white,
-                            ),
-                          ),
-                        )
-                      : const Text(
-                          'إنشاء الحساب',
-                          textDirection: TextDirection.rtl,
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                ),
-              ),
-
-              const SizedBox(height: 18),
-
-              // الانتقال لتسجيل الدخول
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Text(
-                    'لديك حساب بالفعل؟',
-                    textDirection: TextDirection.rtl,
-                    style: TextStyle(color: Color(0xFF666666)),
-                  ),
-                  TextButton(
+                // =========================
+                // زر الرجوع
+                // =========================
+                Align(
+                  alignment: AlignmentDirectional.topStart,
+                  child: IconButton(
                     onPressed: _isLoading
                         ? null
                         : () {
                             Navigator.pop(context);
                           },
-                    child: const Text(
-                      'تسجيل الدخول',
-                      textDirection: TextDirection.rtl,
-                      style: TextStyle(
-                        color: Color(0xFF287D5A),
-                        fontWeight: FontWeight.bold,
+                    icon: Icon(
+                      _isArabic
+                          ? Icons.arrow_forward_rounded
+                          : Icons.arrow_back_rounded,
+                      color: const Color(0xFF287D5A),
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 5),
+
+                // =========================
+                // الشعار
+                // =========================
+                Center(
+                  child: Container(
+                    width: 85,
+                    height: 85,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF287D5A),
+                      borderRadius: BorderRadius.circular(28),
+                    ),
+                    child: const Icon(
+                      Icons.location_on_rounded,
+                      color: Color(0xFFD8B45A),
+                      size: 50,
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 20),
+
+                // =========================
+                // العنوان
+                // =========================
+                Text(
+                  'register_title'.tr(),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF287D5A),
+                  ),
+                ),
+
+                const SizedBox(height: 8),
+
+                Text(
+                  'register_subtitle'.tr(),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    color: Color(0xFF777777),
+                  ),
+                ),
+
+                const SizedBox(height: 30),
+
+                // =========================
+                // الاسم
+                // =========================
+                _buildLabel('name'.tr()),
+
+                const SizedBox(height: 8),
+
+                TextField(
+                  controller: _nameController,
+                  enabled: !_isLoading,
+                  textDirection: _textDirection,
+                  decoration: _inputDecoration(
+                    hint: 'name'.tr(),
+                    icon: Icons.person_outline_rounded,
+                  ),
+                ),
+
+                const SizedBox(height: 18),
+
+                // =========================
+                // البريد
+                // =========================
+                _buildLabel('email'.tr()),
+
+                const SizedBox(height: 8),
+
+                TextField(
+                  controller: _emailController,
+                  enabled: !_isLoading,
+                  keyboardType: TextInputType.emailAddress,
+                  textDirection: ui.TextDirection.ltr,
+                  decoration: _inputDecoration(
+                    hint: 'email'.tr(),
+                    icon: Icons.email_outlined,
+                  ),
+                ),
+
+                const SizedBox(height: 18),
+
+                // =========================
+                // كلمة المرور
+                // =========================
+                _buildLabel('password'.tr()),
+
+                const SizedBox(height: 8),
+
+                TextField(
+                  controller: _passwordController,
+                  enabled: !_isLoading,
+                  obscureText: _obscurePassword,
+                  textDirection: ui.TextDirection.ltr,
+                  decoration: _inputDecoration(
+                    hint: 'password'.tr(),
+                    icon: Icons.lock_outline_rounded,
+                    suffixIcon: IconButton(
+                      onPressed: _isLoading
+                          ? null
+                          : () {
+                              setState(() {
+                                _obscurePassword = !_obscurePassword;
+                              });
+                            },
+                      icon: Icon(
+                        _obscurePassword
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
+                        color: const Color(0xFF777777),
                       ),
                     ),
                   ),
-                ],
-              ),
+                ),
 
-              const SizedBox(height: 20),
-            ],
+                const SizedBox(height: 18),
+
+                // =========================
+                // تأكيد كلمة المرور
+                // =========================
+                _buildLabel('confirm_password'.tr()),
+
+                const SizedBox(height: 8),
+
+                TextField(
+                  controller: _confirmPasswordController,
+                  enabled: !_isLoading,
+                  obscureText: _obscureConfirmPassword,
+                  textDirection: ui.TextDirection.ltr,
+                  decoration: _inputDecoration(
+                    hint: 'confirm_password'.tr(),
+                    icon: Icons.lock_reset_outlined,
+                    suffixIcon: IconButton(
+                      onPressed: _isLoading
+                          ? null
+                          : () {
+                              setState(() {
+                                _obscureConfirmPassword =
+                                    !_obscureConfirmPassword;
+                              });
+                            },
+                      icon: Icon(
+                        _obscureConfirmPassword
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
+                        color: const Color(0xFF777777),
+                      ),
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 28),
+
+                // =========================
+                // إنشاء الحساب
+                // =========================
+                SizedBox(
+                  height: 55,
+                  child: ElevatedButton(
+                    onPressed: _isLoading ? null : _register,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF287D5A),
+                      foregroundColor: Colors.white,
+                      disabledBackgroundColor: const Color(0xFF287D5A)
+                          .withValues(alpha: 0.6),
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    child: _isLoading
+                        ? const SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                Colors.white,
+                              ),
+                            ),
+                          )
+                        : Text(
+                            'create_account'.tr(),
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                  ),
+                ),
+
+                const SizedBox(height: 18),
+
+                // =========================
+                // الانتقال لتسجيل الدخول
+                // =========================
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      'already_have_account'.tr(),
+                      style: const TextStyle(color: Color(0xFF666666)),
+                    ),
+                    TextButton(
+                      onPressed: _isLoading
+                          ? null
+                          : () {
+                              Navigator.pop(context);
+                            },
+                      child: Text(
+                        'login'.tr(),
+                        style: const TextStyle(
+                          color: Color(0xFF287D5A),
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 20),
+              ],
+            ),
           ),
         ),
       ),
@@ -355,8 +392,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Widget _buildLabel(String text) {
     return Text(
       text,
-      textDirection: TextDirection.rtl,
-      textAlign: TextAlign.right,
+      textAlign: TextAlign.end,
       style: const TextStyle(
         fontSize: 15,
         fontWeight: FontWeight.w600,
@@ -398,45 +434,57 @@ class _RegistrationSuccessScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8F7F2),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(30),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(
-                Icons.check_circle_outline_rounded,
-                color: Color(0xFF287D5A),
-                size: 80,
-              ),
-              const SizedBox(height: 20),
-              const Text(
-                'تم إنشاء الحساب بنجاح',
-                textDirection: TextDirection.rtl,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
+    final isArabic = context.locale.languageCode == 'ar';
+
+    return Directionality(
+      textDirection: isArabic ? ui.TextDirection.rtl : ui.TextDirection.ltr,
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF8F7F2),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(30),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  Icons.check_circle_outline_rounded,
                   color: Color(0xFF287D5A),
+                  size: 80,
                 ),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'يمكنك الآن اختيار نوع الزيارة',
-                textDirection: TextDirection.rtl,
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 15, color: Color(0xFF777777)),
-              ),
-              const SizedBox(height: 30),
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                },
-                child: const Text('متابعة', textDirection: TextDirection.rtl),
-              ),
-            ],
+
+                const SizedBox(height: 20),
+
+                Text(
+                  'register_success'.tr(),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF287D5A),
+                  ),
+                ),
+
+                const SizedBox(height: 12),
+
+                Text(
+                  'choose_visit_type'.tr(),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    color: Color(0xFF777777),
+                  ),
+                ),
+
+                const SizedBox(height: 30),
+
+                ElevatedButton(
+                  onPressed: () {
+                    Navigator.pop(context);
+                  },
+                  child: Text('continue'.tr()),
+                ),
+              ],
+            ),
           ),
         ),
       ),

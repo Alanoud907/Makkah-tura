@@ -1,3 +1,6 @@
+import 'dart:ui' as ui;
+
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
@@ -9,8 +12,9 @@ import '../place/place_details_screen.dart';
 
 class MapScreen extends StatefulWidget {
   final Place? initialPlace;
+  final VoidCallback? onBack;
 
-  const MapScreen({super.key, this.initialPlace});
+  const MapScreen({super.key, this.initialPlace, this.onBack});
 
   @override
   State<MapScreen> createState() => _MapScreenState();
@@ -31,6 +35,51 @@ class _MapScreenState extends State<MapScreen> {
 
   // المعالم القادمة من قاعدة البيانات
   List<Place> places = [];
+
+  bool get isArabic => context.locale.languageCode == 'ar';
+
+  ui.TextDirection get textDirection =>
+      isArabic ? ui.TextDirection.rtl : ui.TextDirection.ltr;
+
+  // ترجمة أسماء المعالم القادمة من قاعدة البيانات
+  String placeName(String name) {
+    switch (name) {
+      case 'المسجد الحرام':
+        return 'masjid_haram'.tr();
+
+      case 'غار حراء':
+        return 'ghaar_hiraa'.tr();
+
+      case 'جبل النور':
+        return 'jabal_alnoor'.tr();
+
+      case 'جبل ثور':
+        return 'jabal_thawr'.tr();
+
+      default:
+        return name;
+    }
+  }
+
+  // ترجمة تصنيف المعلم
+  String categoryLabel(String category) {
+    switch (category) {
+      case 'الكل':
+        return 'category_all'.tr();
+
+      case 'دينية':
+        return 'category_religious'.tr();
+
+      case 'تاريخية':
+        return 'category_historical'.tr();
+
+      case 'طبيعية':
+        return 'category_natural'.tr();
+
+      default:
+        return category;
+    }
+  }
 
   @override
   void initState() {
@@ -76,7 +125,7 @@ class _MapScreenState extends State<MapScreen> {
         isLoadingPlaces = false;
       });
 
-      _showMessage('تعذر تحميل المعالم من قاعدة البيانات');
+      _showMessage('places_load_error'.tr());
     }
   }
 
@@ -123,7 +172,7 @@ class _MapScreenState extends State<MapScreen> {
       if (!serviceEnabled) {
         if (!mounted) return;
 
-        _showMessage('يرجى تشغيل خدمة الموقع من إعدادات الجهاز');
+        _showMessage('location_service_disabled'.tr());
 
         return;
       }
@@ -138,7 +187,7 @@ class _MapScreenState extends State<MapScreen> {
         if (permission == LocationPermission.denied) {
           if (!mounted) return;
 
-          _showMessage('تم رفض صلاحية الوصول إلى الموقع');
+          _showMessage('location_permission_denied'.tr());
 
           return;
         }
@@ -148,9 +197,7 @@ class _MapScreenState extends State<MapScreen> {
       if (permission == LocationPermission.deniedForever) {
         if (!mounted) return;
 
-        _showMessage(
-          'تم رفض صلاحية الموقع نهائيًا، يمكنك تفعيلها من إعدادات التطبيق',
-        );
+        _showMessage('location_permission_denied_forever'.tr());
 
         await Geolocator.openAppSettings();
 
@@ -178,7 +225,7 @@ class _MapScreenState extends State<MapScreen> {
     } catch (e) {
       if (!mounted) return;
 
-      _showMessage('تعذر الحصول على موقعك الحالي');
+      _showMessage('current_location_error'.tr());
     } finally {
       if (!mounted) return;
 
@@ -190,7 +237,15 @@ class _MapScreenState extends State<MapScreen> {
 
   void _showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message, textDirection: TextDirection.rtl)),
+      SnackBar(
+        content: Directionality(
+          textDirection: textDirection,
+          child: Text(
+            message,
+            textAlign: isArabic ? TextAlign.right : TextAlign.left,
+          ),
+        ),
+      ),
     );
   }
 
@@ -212,340 +267,388 @@ class _MapScreenState extends State<MapScreen> {
   Widget build(BuildContext context) {
     final place = selectedPlace;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8F7F2),
-
-      appBar: AppBar(
+    return Directionality(
+      textDirection: textDirection,
+      child: Scaffold(
         backgroundColor: const Color(0xFFF8F7F2),
-        elevation: 0,
-        centerTitle: true,
 
-        title: const Text(
-          'الخريطة',
-          textDirection: TextDirection.rtl,
-          style: TextStyle(
-            color: Color(0xFF287D5A),
-            fontSize: 22,
-            fontWeight: FontWeight.bold,
+        appBar: AppBar(
+          backgroundColor: const Color(0xFFF8F7F2),
+          elevation: 0,
+          centerTitle: true,
+
+          title: Text(
+            'map'.tr(),
+            textDirection: textDirection,
+            style: const TextStyle(
+              color: Color(0xFF287D5A),
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+
+          leading: IconButton(
+            onPressed: () {
+              if (widget.onBack != null) {
+                widget.onBack!();
+              } else if (Navigator.canPop(context)) {
+                Navigator.pop(context);
+              }
+            },
+            icon: Icon(
+              isArabic
+                  ? Icons.arrow_back_ios_new_rounded
+                  : Icons.arrow_forward_ios_rounded,
+              color: const Color(0xFF287D5A),
+            ),
           ),
         ),
 
-        leading: IconButton(
-          onPressed: () {
-            Navigator.pop(context);
-          },
-          icon: const Icon(
-            Icons.arrow_back_ios_new_rounded,
-            color: Color(0xFF287D5A),
-          ),
-        ),
-      ),
+        body: Stack(
+          children: [
+            // الخريطة
+            FlutterMap(
+              mapController: _mapController,
 
-      body: Stack(
-        children: [
-          // الخريطة
-          FlutterMap(
-            mapController: _mapController,
+              options: MapOptions(
+                initialCenter: makkahCenter,
+                initialZoom: 13.5,
 
-            options: MapOptions(
-              initialCenter: makkahCenter,
-              initialZoom: 13.5,
-
-              onTap: (_, _) {
-                setState(() {
-                  selectedPlaceName = null;
-                });
-              },
-            ),
-
-            children: [
-              // OpenStreetMap
-              TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'com.example.makkah_tura',
+                onTap: (_, _) {
+                  setState(() {
+                    selectedPlaceName = null;
+                  });
+                },
               ),
 
-              // علامات المعالم
-              MarkerLayer(
-                markers: [
-                  ...places.map((place) {
-                    final placeLocation = LatLng(
-                      place.latitude,
-                      place.longitude,
-                    );
+              children: [
+                // OpenStreetMap
+                TileLayer(
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName: 'com.example.makkah_tura',
+                ),
 
-                    return Marker(
-                      point: placeLocation,
-                      width: 55,
-                      height: 55,
+                // علامات المعالم
+                MarkerLayer(
+                  markers: [
+                    ...places.map((place) {
+                      final placeLocation = LatLng(
+                        place.latitude,
+                        place.longitude,
+                      );
 
-                      child: GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            selectedPlaceName = place.name;
-                          });
+                      return Marker(
+                        point: placeLocation,
+                        width: 55,
+                        height: 55,
 
-                          _mapController.move(placeLocation, 15);
-                        },
+                        child: GestureDetector(
+                          onTap: () {
+                            setState(() {
+                              selectedPlaceName = place.name;
+                            });
 
-                        child: const Icon(
-                          Icons.location_on_rounded,
-                          size: 45,
-                          color: Color(0xFF287D5A),
+                            _mapController.move(placeLocation, 15);
+                          },
+
+                          child: const Icon(
+                            Icons.location_on_rounded,
+                            size: 45,
+                            color: Color(0xFF287D5A),
+                          ),
+                        ),
+                      );
+                    }),
+
+                    // موقع المستخدم
+                    if (currentLocation != null)
+                      Marker(
+                        point: currentLocation!,
+                        width: 60,
+                        height: 60,
+
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.2),
+                                blurRadius: 8,
+                              ),
+                            ],
+                          ),
+
+                          child: const Icon(
+                            Icons.my_location_rounded,
+                            color: Color(0xFFD8B45A),
+                            size: 32,
+                          ),
                         ),
                       ),
-                    );
-                  }),
-
-                  // موقع المستخدم
-                  if (currentLocation != null)
-                    Marker(
-                      point: currentLocation!,
-                      width: 60,
-                      height: 60,
-
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.2),
-                              blurRadius: 8,
-                            ),
-                          ],
-                        ),
-
-                        child: const Icon(
-                          Icons.my_location_rounded,
-                          color: Color(0xFFD8B45A),
-                          size: 32,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ],
-          ),
-
-          // مؤشر تحميل المعالم
-          if (isLoadingPlaces)
-            const Positioned(
-              top: 80,
-              left: 0,
-              right: 0,
-              child: Center(
-                child: CircularProgressIndicator(color: Color(0xFF287D5A)),
-              ),
+                  ],
+                ),
+              ],
             ),
 
-          // البحث
-          Positioned(
-            top: 16,
-            left: 16,
-            right: 16,
-
-            child: Material(
-              elevation: 4,
-              borderRadius: BorderRadius.circular(16),
-
-              child: TextField(
-                textDirection: TextDirection.rtl,
-
-                decoration: InputDecoration(
-                  hintText: 'ابحث عن معلم أو مكان',
-                  hintTextDirection: TextDirection.rtl,
-
-                  prefixIcon: const Icon(
-                    Icons.search_rounded,
-                    color: Color(0xFF287D5A),
-                  ),
-
-                  filled: true,
-                  fillColor: Colors.white,
-
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide.none,
-                  ),
-
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
-                  ),
+            // مؤشر تحميل المعالم
+            if (isLoadingPlaces)
+              const Positioned(
+                top: 80,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: CircularProgressIndicator(color: Color(0xFF287D5A)),
                 ),
               ),
-            ),
-          ),
 
-          // بطاقة المعلم
-          if (place != null)
+            // البحث
             Positioned(
-              bottom: 24,
+              top: 16,
               left: 16,
               right: 16,
 
-              child: Container(
-                width: double.infinity,
+              child: Material(
+                elevation: 4,
+                borderRadius: BorderRadius.circular(16),
 
-                padding: const EdgeInsets.all(16),
+                child: TextField(
+                  textDirection: textDirection,
+                  textAlign: isArabic ? TextAlign.right : TextAlign.left,
 
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
+                  decoration: InputDecoration(
+                    hintText: 'map_search_hint'.tr(),
+                    hintTextDirection: textDirection,
 
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.12),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
+                    prefixIcon: const Icon(
+                      Icons.search_rounded,
+                      color: Color(0xFF287D5A),
                     ),
-                  ],
-                ),
 
-                child: Directionality(
-                  textDirection: TextDirection.rtl,
+                    filled: true,
+                    fillColor: Colors.white,
 
-                  child: Row(
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: BorderSide.none,
+                    ),
 
-                        child: Image.asset(
-                          place.image,
-                          width: 70,
-                          height: 70,
-                          fit: BoxFit.cover,
-
-                          errorBuilder: (context, error, stackTrace) {
-                            return Container(
-                              width: 70,
-                              height: 70,
-                              color: const Color(0xFFF0F0F0),
-                              child: const Icon(
-                                Icons.image_not_supported_outlined,
-                                color: Color(0xFF999999),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-
-                      const SizedBox(width: 12),
-
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-
-                          children: [
-                            Text(
-                              place.name,
-                              style: const TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-
-                            const SizedBox(height: 5),
-
-                            Text(
-                              place.category,
-                              style: const TextStyle(
-                                color: Color(0xFF287D5A),
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-
-                            const SizedBox(height: 5),
-
-                            if (currentLocation != null)
-                              Text(
-                                'يبعد عنك ${calculateDistance(LatLng(place.latitude, place.longitude)).toStringAsFixed(1)} كم',
-                                textDirection: TextDirection.rtl,
-                                style: const TextStyle(
-                                  color: Color(0xFF777777),
-                                  fontSize: 12,
-                                ),
-                              ),
-
-                            const SizedBox(height: 8),
-
-                            GestureDetector(
-                              onTap: openPlaceDetails,
-
-                              child: const Text(
-                                'عرض التفاصيل',
-                                style: TextStyle(
-                                  color: Color(0xFF287D5A),
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      IconButton(
-                        onPressed: () {
-                          setState(() {
-                            selectedPlaceName = null;
-                          });
-                        },
-
-                        icon: const Icon(Icons.close_rounded),
-                      ),
-                    ],
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
                   ),
                 ),
               ),
             ),
 
-          // زر الموقع
-          Positioned(
-            bottom: 24,
-            left: 16,
+            // بطاقة المعلم
+            if (place != null)
+              Positioned(
+                bottom: 24,
+                left: 16,
+                right: 16,
 
-            child: FloatingActionButton(
-              heroTag: 'mapLocationButton',
+                child: Container(
+                  width: double.infinity,
 
-              backgroundColor: const Color(0xFF287D5A),
+                  padding: const EdgeInsets.all(16),
 
-              foregroundColor: Colors.white,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
 
-              onPressed: getCurrentLocation,
-
-              child: isLoadingLocation
-                  ? const SizedBox(
-                      width: 24,
-                      height: 24,
-
-                      child: CircularProgressIndicator(
-                        color: Colors.white,
-                        strokeWidth: 2.5,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.12),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
                       ),
-                    )
-                  : const Icon(Icons.my_location_rounded),
-            ),
-          ),
+                    ],
+                  ),
 
-          // حقوق OpenStreetMap
-          Positioned(
-            bottom: 5,
-            right: 8,
+                  child: Directionality(
+                    textDirection: textDirection,
 
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    child: Row(
+                      textDirection: textDirection,
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
 
-              color: Colors.white.withValues(alpha: 0.85),
+                          child: Image.asset(
+                            place.image,
+                            width: 70,
+                            height: 70,
+                            fit: BoxFit.cover,
 
-              child: const Text(
-                '© OpenStreetMap contributors',
-                style: TextStyle(fontSize: 10, color: Colors.black87),
+                            errorBuilder: (context, error, stackTrace) {
+                              return Container(
+                                width: 70,
+                                height: 70,
+                                color: const Color(0xFFF0F0F0),
+                                child: const Icon(
+                                  Icons.image_not_supported_outlined,
+                                  color: Color(0xFF999999),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+
+                        const SizedBox(width: 12),
+
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: isArabic
+                                ? CrossAxisAlignment.end
+                                : CrossAxisAlignment.start,
+
+                            children: [
+                              Text(
+                                placeName(place.name),
+                                textDirection: textDirection,
+                                textAlign: isArabic
+                                    ? TextAlign.right
+                                    : TextAlign.left,
+                                style: const TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+
+                              const SizedBox(height: 5),
+
+                              Text(
+                                categoryLabel(place.category),
+                                textDirection: textDirection,
+                                textAlign: isArabic
+                                    ? TextAlign.right
+                                    : TextAlign.left,
+                                style: const TextStyle(
+                                  color: Color(0xFF287D5A),
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+
+                              const SizedBox(height: 5),
+
+                              if (currentLocation != null)
+                                Text(
+                                  isArabic
+                                      ? 'distance_away'.tr(
+                                          args: [
+                                            calculateDistance(
+                                              LatLng(
+                                                place.latitude,
+                                                place.longitude,
+                                              ),
+                                            ).toStringAsFixed(1),
+                                          ],
+                                        )
+                                      : 'distance_away'.tr(
+                                          args: [
+                                            calculateDistance(
+                                              LatLng(
+                                                place.latitude,
+                                                place.longitude,
+                                              ),
+                                            ).toStringAsFixed(1),
+                                          ],
+                                        ),
+                                  textDirection: textDirection,
+                                  textAlign: isArabic
+                                      ? TextAlign.right
+                                      : TextAlign.left,
+                                  style: const TextStyle(
+                                    color: Color(0xFF777777),
+                                    fontSize: 12,
+                                  ),
+                                ),
+
+                              const SizedBox(height: 8),
+
+                              GestureDetector(
+                                onTap: openPlaceDetails,
+
+                                child: Text(
+                                  'view_details'.tr(),
+                                  textDirection: textDirection,
+                                  textAlign: isArabic
+                                      ? TextAlign.right
+                                      : TextAlign.left,
+                                  style: const TextStyle(
+                                    color: Color(0xFF287D5A),
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
+                        IconButton(
+                          onPressed: () {
+                            setState(() {
+                              selectedPlaceName = null;
+                            });
+                          },
+
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
+            // زر الموقع
+            Positioned(
+              bottom: 24,
+              left: 16,
+
+              child: FloatingActionButton(
+                heroTag: 'mapLocationButton',
+
+                backgroundColor: const Color(0xFF287D5A),
+
+                foregroundColor: Colors.white,
+
+                onPressed: getCurrentLocation,
+
+                child: isLoadingLocation
+                    ? const SizedBox(
+                        width: 24,
+                        height: 24,
+
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2.5,
+                        ),
+                      )
+                    : const Icon(Icons.my_location_rounded),
               ),
             ),
-          ),
-        ],
+
+            // حقوق OpenStreetMap
+            Positioned(
+              bottom: 5,
+              right: 8,
+
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+
+                color: Colors.white.withValues(alpha: 0.85),
+
+                child: const Text(
+                  '© OpenStreetMap contributors',
+                  style: TextStyle(fontSize: 10, color: Colors.black87),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

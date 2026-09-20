@@ -1,3 +1,6 @@
+import 'dart:ui' as ui;
+
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../services/auth_service.dart';
@@ -21,36 +24,41 @@ class _VisitorTypeScreenState extends State<VisitorTypeScreen> {
   final Color gold = const Color(0xFFD8B45A);
   final Color background = const Color(0xFFF8F7F2);
 
+  bool get isArabic => context.locale.languageCode == 'ar';
+
+  ui.TextDirection get textDirection =>
+      isArabic ? ui.TextDirection.rtl : ui.TextDirection.ltr;
+
   void selectType(String type) {
     setState(() {
       selectedType = type;
     });
   }
 
-  Future<void> continueToHome() async {
-    if (selectedType == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'فضلاً اختر نوع الزيارة أولاً',
-            textDirection: TextDirection.rtl,
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Directionality(
+          textDirection: textDirection,
+          child: Text(
+            message,
+            textAlign: isArabic ? TextAlign.right : TextAlign.left,
           ),
         ),
-      );
+      ),
+    );
+  }
 
+  Future<void> continueToHome() async {
+    if (selectedType == null) {
+      _showMessage('visitor_type_required'.tr());
       return;
     }
 
     if (UserSession.userId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'تعذر تحديد المستخدم الحالي',
-            textDirection: TextDirection.rtl,
-          ),
-        ),
-      );
-
+      _showMessage('user_not_found'.tr());
       return;
     }
 
@@ -87,9 +95,7 @@ class _VisitorTypeScreenState extends State<VisitorTypeScreen> {
         message = message.replaceFirst('Exception: ', '');
       }
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message, textDirection: TextDirection.rtl)),
-      );
+      _showMessage(message);
     } finally {
       if (mounted) {
         setState(() {
@@ -99,122 +105,144 @@ class _VisitorTypeScreenState extends State<VisitorTypeScreen> {
     }
   }
 
+  String _typeTitle(String type) {
+    switch (type) {
+      case 'معتمر':
+        return 'visitor_umrah'.tr();
+
+      case 'حاج':
+        return 'visitor_hajj'.tr();
+
+      case 'زائر / سائح':
+        return 'visitor_tourist'.tr();
+
+      default:
+        return type;
+    }
+  }
+
+  String _typeDescription(String type) {
+    switch (type) {
+      case 'معتمر':
+        return 'visitor_umrah_description'.tr();
+
+      case 'حاج':
+        return 'visitor_hajj_description'.tr();
+
+      case 'زائر / سائح':
+        return 'visitor_tourist_description'.tr();
+
+      default:
+        return '';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: background,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 22),
-          child: Column(
-            children: [
-              const SizedBox(height: 20),
+    return Directionality(
+      textDirection: textDirection,
+      child: Scaffold(
+        backgroundColor: background,
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 22),
+            child: Column(
+              children: [
+                const SizedBox(height: 20),
 
-              Text(
-                'مكة تُرى',
-                textDirection: TextDirection.rtl,
-                style: TextStyle(
-                  color: green,
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-
-              const SizedBox(height: 12),
-
-              Text(
-                'كيف ترغب باستكشاف مكة؟',
-                textDirection: TextDirection.rtl,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: green,
-                  fontSize: 23,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-
-              const SizedBox(height: 8),
-
-              const Text(
-                'اختر نوع زيارتك لتجربة أفضل',
-                textDirection: TextDirection.rtl,
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Color(0xFF777777), fontSize: 15),
-              ),
-
-              const SizedBox(height: 28),
-
-              _buildVisitorCard(
-                type: 'معتمر',
-                description: 'أستكشف مكة للعمرة',
-                icon: Icons.mosque_outlined,
-              ),
-
-              const SizedBox(height: 14),
-
-              _buildVisitorCard(
-                type: 'حاج',
-                description: 'أستكشف مكة للحج',
-                icon: Icons.mosque,
-              ),
-
-              const SizedBox(height: 14),
-
-              _buildVisitorCard(
-                type: 'زائر / سائح',
-                description: 'أستكشف معالم مكة',
-                icon: Icons.location_on_outlined,
-              ),
-
-              const Spacer(),
-
-              SizedBox(
-                width: double.infinity,
-                height: 55,
-                child: ElevatedButton(
-                  onPressed: isSaving ? null : continueToHome,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: green,
-                    disabledBackgroundColor: const Color(0xFF9BC4B2),
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
+                Text(
+                  'app_name'.tr(),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: green,
+                    fontSize: 28,
+                    fontWeight: FontWeight.bold,
                   ),
-                  child: isSaving
-                      ? const SizedBox(
-                          width: 24,
-                          height: 24,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Text(
-                          'متابعة',
-                          textDirection: TextDirection.rtl,
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
                 ),
-              ),
 
-              const SizedBox(height: 25),
-            ],
+                const SizedBox(height: 12),
+
+                Text(
+                  'visitor_type_title'.tr(),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: green,
+                    fontSize: 23,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+
+                const SizedBox(height: 8),
+
+                Text(
+                  'visitor_type_subtitle'.tr(),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Color(0xFF777777),
+                    fontSize: 15,
+                  ),
+                ),
+
+                const SizedBox(height: 28),
+
+                _buildVisitorCard(type: 'معتمر', icon: Icons.mosque_outlined),
+
+                const SizedBox(height: 14),
+
+                _buildVisitorCard(type: 'حاج', icon: Icons.mosque),
+
+                const SizedBox(height: 14),
+
+                _buildVisitorCard(
+                  type: 'زائر / سائح',
+                  icon: Icons.location_on_outlined,
+                ),
+
+                const Spacer(),
+
+                SizedBox(
+                  width: double.infinity,
+                  height: 55,
+                  child: ElevatedButton(
+                    onPressed: isSaving ? null : continueToHome,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: green,
+                      disabledBackgroundColor: const Color(0xFF9BC4B2),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    child: isSaving
+                        ? const SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              color: Colors.white,
+                            ),
+                          )
+                        : Text(
+                            'continue'.tr(),
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                  ),
+                ),
+
+                const SizedBox(height: 25),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildVisitorCard({
-    required String type,
-    required String description,
-    required IconData icon,
-  }) {
+  Widget _buildVisitorCard({required String type, required IconData icon}) {
     final bool isSelected = selectedType == type;
 
     return GestureDetector(
@@ -239,7 +267,7 @@ class _VisitorTypeScreenState extends State<VisitorTypeScreen> {
           ],
         ),
         child: Row(
-          textDirection: TextDirection.rtl,
+          textDirection: textDirection,
           children: [
             Container(
               width: 58,
@@ -255,11 +283,13 @@ class _VisitorTypeScreenState extends State<VisitorTypeScreen> {
 
             Expanded(
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
+                crossAxisAlignment: isArabic
+                    ? CrossAxisAlignment.end
+                    : CrossAxisAlignment.start,
                 children: [
                   Text(
-                    type,
-                    textDirection: TextDirection.rtl,
+                    _typeTitle(type),
+                    textAlign: isArabic ? TextAlign.right : TextAlign.left,
                     style: TextStyle(
                       color: green,
                       fontSize: 18,
@@ -270,8 +300,8 @@ class _VisitorTypeScreenState extends State<VisitorTypeScreen> {
                   const SizedBox(height: 4),
 
                   Text(
-                    description,
-                    textDirection: TextDirection.rtl,
+                    _typeDescription(type),
+                    textAlign: isArabic ? TextAlign.right : TextAlign.left,
                     style: const TextStyle(
                       color: Color(0xFF777777),
                       fontSize: 13,

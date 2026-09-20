@@ -1,5 +1,7 @@
 import 'dart:io';
+import 'dart:ui' as ui;
 
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -19,6 +21,11 @@ class _CameraScreenState extends State<CameraScreen> {
   File? selectedImage;
 
   bool isRecognizing = false;
+
+  bool get isArabic => context.locale.languageCode == 'ar';
+
+  ui.TextDirection get textDirection =>
+      isArabic ? ui.TextDirection.rtl : ui.TextDirection.ltr;
 
   // التقاط صورة من الكاميرا
   Future<void> takePhoto() async {
@@ -81,10 +88,13 @@ class _CameraScreenState extends State<CameraScreen> {
 
     if (landmark == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'حدث خطأ أثناء التعرف على المعلم.',
-            textDirection: TextDirection.rtl,
+        SnackBar(
+          content: Directionality(
+            textDirection: textDirection,
+            child: Text(
+              'recognition_error'.tr(),
+              textAlign: isArabic ? TextAlign.right : TextAlign.left,
+            ),
           ),
         ),
       );
@@ -103,34 +113,44 @@ class _CameraScreenState extends State<CameraScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8F7F2),
-      appBar: AppBar(
+    return Directionality(
+      textDirection: textDirection,
+      child: Scaffold(
         backgroundColor: const Color(0xFFF8F7F2),
-        elevation: 0,
-        centerTitle: true,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: Color(0xFF287D5A)),
-          onPressed: () {
-            Navigator.pop(context);
-          },
-        ),
-        title: const Text(
-          'صوّر واكتشف',
-          textDirection: TextDirection.rtl,
-          style: TextStyle(
-            color: Color(0xFF287D5A),
-            fontSize: 22,
-            fontWeight: FontWeight.bold,
+
+        appBar: AppBar(
+          backgroundColor: const Color(0xFFF8F7F2),
+          elevation: 0,
+          centerTitle: true,
+
+          leading: IconButton(
+            icon: Icon(
+              isArabic ? Icons.arrow_back_ios_new : Icons.arrow_forward_ios,
+              color: const Color(0xFF287D5A),
+            ),
+            onPressed: () {
+              Navigator.pop(context);
+            },
+          ),
+
+          title: Text(
+            'camera_discover'.tr(),
+            textDirection: textDirection,
+            style: const TextStyle(
+              color: Color(0xFF287D5A),
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
-      ),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: selectedImage == null
-              ? _buildCameraIntro()
-              : _buildCapturedImage(),
+
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: selectedImage == null
+                ? _buildCameraIntro()
+                : _buildCapturedImage(),
+          ),
         ),
       ),
     );
@@ -142,11 +162,11 @@ class _CameraScreenState extends State<CameraScreen> {
       children: [
         const SizedBox(height: 30),
 
-        const Text(
-          'صوّر أحد معالم مكة',
-          textDirection: TextDirection.rtl,
+        Text(
+          'camera_title'.tr(),
+          textDirection: textDirection,
           textAlign: TextAlign.center,
-          style: TextStyle(
+          style: const TextStyle(
             fontSize: 25,
             fontWeight: FontWeight.bold,
             color: Color(0xFF333333),
@@ -155,11 +175,15 @@ class _CameraScreenState extends State<CameraScreen> {
 
         const SizedBox(height: 12),
 
-        const Text(
-          'التقط صورة للمعلم لاكتشاف معلوماته والتعرف عليه.',
-          textDirection: TextDirection.rtl,
+        Text(
+          'camera_subtitle'.tr(),
+          textDirection: textDirection,
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 15, color: Color(0xFF777777), height: 1.5),
+          style: const TextStyle(
+            fontSize: 15,
+            color: Color(0xFF777777),
+            height: 1.5,
+          ),
         ),
 
         const SizedBox(height: 45),
@@ -167,24 +191,29 @@ class _CameraScreenState extends State<CameraScreen> {
         Expanded(
           child: Container(
             width: double.infinity,
+
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(25),
               border: Border.all(color: const Color(0xFFD8B45A), width: 1.5),
             ),
-            child: const Column(
+
+            child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(
+                const Icon(
                   Icons.camera_alt_outlined,
                   size: 90,
                   color: Color(0xFF287D5A),
                 ),
-                SizedBox(height: 20),
+
+                const SizedBox(height: 20),
+
                 Text(
-                  'الكاميرا جاهزة',
-                  textDirection: TextDirection.rtl,
-                  style: TextStyle(
+                  'camera_ready'.tr(),
+                  textDirection: textDirection,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
                     color: Color(0xFF287D5A),
@@ -199,20 +228,24 @@ class _CameraScreenState extends State<CameraScreen> {
 
         // أزرار الكاميرا والمعرض
         Row(
+          textDirection: textDirection,
           children: [
             Expanded(
               child: ElevatedButton.icon(
                 onPressed: takePhoto,
+
                 icon: const Icon(Icons.camera_alt_rounded, color: Colors.white),
-                label: const Text(
-                  'التقاط صورة',
-                  textDirection: TextDirection.rtl,
-                  style: TextStyle(
+
+                label: Text(
+                  'capture_photo'.tr(),
+                  textDirection: textDirection,
+                  style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
                     color: Colors.white,
                   ),
                 ),
+
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF287D5A),
                   minimumSize: const Size(double.infinity, 55),
@@ -228,19 +261,22 @@ class _CameraScreenState extends State<CameraScreen> {
             Expanded(
               child: OutlinedButton.icon(
                 onPressed: pickFromGallery,
+
                 icon: const Icon(
                   Icons.photo_library_outlined,
                   color: Color(0xFF287D5A),
                 ),
-                label: const Text(
-                  'من المعرض',
-                  textDirection: TextDirection.rtl,
-                  style: TextStyle(
+
+                label: Text(
+                  'from_gallery'.tr(),
+                  textDirection: textDirection,
+                  style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
                     color: Color(0xFF287D5A),
                   ),
                 ),
+
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(double.infinity, 55),
                   side: const BorderSide(color: Color(0xFF287D5A)),
@@ -265,10 +301,11 @@ class _CameraScreenState extends State<CameraScreen> {
       children: [
         const SizedBox(height: 10),
 
-        const Text(
-          'تم التقاط الصورة',
-          textDirection: TextDirection.rtl,
-          style: TextStyle(
+        Text(
+          'photo_captured'.tr(),
+          textDirection: textDirection,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
             fontSize: 22,
             fontWeight: FontWeight.bold,
             color: Color(0xFF333333),
@@ -280,6 +317,7 @@ class _CameraScreenState extends State<CameraScreen> {
         Expanded(
           child: ClipRRect(
             borderRadius: BorderRadius.circular(22),
+
             child: Image.file(
               selectedImage!,
               width: double.infinity,
@@ -291,22 +329,26 @@ class _CameraScreenState extends State<CameraScreen> {
         const SizedBox(height: 20),
 
         Row(
+          textDirection: textDirection,
           children: [
             Expanded(
               child: OutlinedButton.icon(
                 onPressed: retakePhoto,
+
                 icon: const Icon(
                   Icons.refresh_rounded,
                   color: Color(0xFF287D5A),
                 ),
-                label: const Text(
-                  'إعادة التصوير',
-                  textDirection: TextDirection.rtl,
-                  style: TextStyle(
+
+                label: Text(
+                  'retake_photo'.tr(),
+                  textDirection: textDirection,
+                  style: const TextStyle(
                     color: Color(0xFF287D5A),
                     fontWeight: FontWeight.bold,
                   ),
                 ),
+
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(double.infinity, 52),
                   side: const BorderSide(color: Color(0xFF287D5A)),
@@ -322,6 +364,7 @@ class _CameraScreenState extends State<CameraScreen> {
             Expanded(
               child: ElevatedButton(
                 onPressed: isRecognizing ? null : recognizeLandmark,
+
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFFD8B45A),
                   minimumSize: const Size(double.infinity, 52),
@@ -329,10 +372,12 @@ class _CameraScreenState extends State<CameraScreen> {
                     borderRadius: BorderRadius.circular(15),
                   ),
                 ),
+
                 child: isRecognizing
                     ? const SizedBox(
                         width: 24,
                         height: 24,
+
                         child: CircularProgressIndicator(
                           strokeWidth: 2.5,
                           valueColor: AlwaysStoppedAnimation<Color>(
@@ -340,10 +385,10 @@ class _CameraScreenState extends State<CameraScreen> {
                           ),
                         ),
                       )
-                    : const Text(
-                        'اكتشف المعلم',
-                        textDirection: TextDirection.rtl,
-                        style: TextStyle(
+                    : Text(
+                        'discover_landmark'.tr(),
+                        textDirection: textDirection,
+                        style: const TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.bold,
                         ),

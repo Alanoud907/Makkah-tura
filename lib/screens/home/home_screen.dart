@@ -1,5 +1,9 @@
+import 'dart:ui' as ui;
+
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
+import '../adhkar/adhkar_screen.dart';
 import '../camera/camera_screen.dart';
 import '../map/map_screen.dart';
 import '../place/places_screen.dart';
@@ -21,7 +25,12 @@ class _HomeScreenState extends State<HomeScreen> {
   static const dark = Color(0xFF24221F);
   static const gray = Color(0xFF77716A);
 
-  int _index = 0;
+  bool get isArabic => context.locale.languageCode == 'ar';
+
+  ui.TextDirection get textDirection =>
+      isArabic ? ui.TextDirection.rtl : ui.TextDirection.ltr;
+
+  int _index = 1;
 
   final ScrollController _placesController = ScrollController();
 
@@ -42,33 +51,45 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  late final List<Widget> _pages = [
+  List<Widget> get _pages => [
+    PlacesScreen(onBack: () => _goTo(1)),
     _home,
-    const MapScreen(),
-    PlacesScreen(onBack: () => _goTo(0)),
-    const ProfileScreen(),
+    MapScreen(onBack: () => _goTo(1)),
   ];
 
   final List<_PlaceItem> _places = const [
     _PlaceItem(
-      'المسجد الحرام',
-      'معلم مكة الأبرز',
+      'masjid_haram',
+      'masjid_haram_subtitle',
       'assets/images/places/masjid_haram.png',
     ),
     _PlaceItem(
-      'غار حراء',
-      'رحلة في التاريخ',
+      'ghaar_hiraa',
+      'ghaar_hiraa_subtitle',
       'assets/images/places/ghaar_hiraa.png',
     ),
     _PlaceItem(
-      'جبل النور',
-      'من معالم مكة',
+      'jabal_alnoor',
+      'jabal_alnoor_subtitle',
       'assets/images/places/jabal_alnoor.png',
     ),
     _PlaceItem(
-      'جبل ثور',
-      'مَعلم تاريخي',
+      'jabal_thawr',
+      'jabal_thawr_subtitle',
       'assets/images/places/jabal_thawr.png',
+    ),
+  ];
+
+  final List<_ExperienceItem> _experiences = const [
+    _ExperienceItem(
+      title: 'culture_history',
+      subtitle: 'culture_history_subtitle',
+      icon: Icons.account_balance_outlined,
+    ),
+    _ExperienceItem(
+      title: 'makkah_cuisine',
+      subtitle: 'makkah_cuisine_subtitle',
+      icon: Icons.restaurant_outlined,
     ),
   ];
 
@@ -83,11 +104,12 @@ class _HomeScreenState extends State<HomeScreen> {
       slivers: [
         SliverToBoxAdapter(child: _header),
         SliverToBoxAdapter(child: _hero),
-        SliverToBoxAdapter(child: _visitorCard),
         SliverToBoxAdapter(child: _sectionTitle),
         SliverToBoxAdapter(child: _placesList),
+        SliverToBoxAdapter(child: _experiencesSection),
         SliverToBoxAdapter(child: _cameraCard),
         SliverToBoxAdapter(child: _mapCard),
+        SliverToBoxAdapter(child: _heritageSection),
         SliverToBoxAdapter(child: _footerText),
         const SliverToBoxAdapter(child: SizedBox(height: 35)),
       ],
@@ -101,9 +123,9 @@ class _HomeScreenState extends State<HomeScreen> {
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: const [
+            children: [
               Text(
-                'مكة تُرى',
+                'app_name'.tr(),
                 style: TextStyle(
                   fontSize: 25,
                   fontWeight: FontWeight.w700,
@@ -112,7 +134,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               Text(
                 'MAKKAH TURA',
-                textDirection: TextDirection.ltr,
+                textDirection: ui.TextDirection.ltr,
                 style: TextStyle(
                   fontSize: 9,
                   letterSpacing: 2,
@@ -122,7 +144,25 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
         ),
-        _iconButton(Icons.person_outline_rounded, () => _goTo(3)),
+
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _iconButton(Icons.auto_awesome_rounded, () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const AdhkarScreen()),
+              );
+            }),
+            const SizedBox(width: 8),
+            _iconButton(Icons.person_outline_rounded, () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const ProfileScreen()),
+              );
+            }),
+          ],
+        ),
       ],
     ),
   );
@@ -146,7 +186,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   'assets/images/places/masjid_haram.png',
                   fit: BoxFit.cover,
                 ),
-
                 DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
@@ -159,7 +198,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ),
-
                 Positioned(
                   right: 22,
                   left: 22,
@@ -167,12 +205,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _tag('رحلتك تبدأ هنا'),
-
+                      _tag('journey_starts_here'.tr()),
                       const SizedBox(height: 12),
-
-                      const Text(
-                        'اكتشف مكة\nبطريقة مختلفة',
+                      Text(
+                        'hero_title'.tr(),
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: 29,
@@ -180,21 +216,17 @@ class _HomeScreenState extends State<HomeScreen> {
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-
                       const SizedBox(height: 9),
-
-                      const Text(
-                        'معالم، قصص، خريطة وتجربة تفاعلية في مكان واحد.',
+                      Text(
+                        'hero_description'.tr(),
                         style: TextStyle(
                           color: Colors.white70,
                           fontSize: 13,
                           height: 1.5,
                         ),
                       ),
-
                       const SizedBox(height: 16),
-
-                      _lightButton('استكشف المعالم', () => _goTo(2)),
+                      _lightButton('explore_landmarks'.tr(), () => _goTo(0)),
                     ],
                   ),
                 ),
@@ -206,60 +238,13 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   );
 
-  Widget get _visitorCard => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 22, 20, 30),
-    child: Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE8E2D7)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: gold.withValues(alpha: .18),
-              borderRadius: BorderRadius.circular(15),
-            ),
-            child: const Icon(Icons.location_on_outlined, color: green),
-          ),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'رحلتك الحالية',
-                  style: TextStyle(color: gray, fontSize: 11),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  widget.visitorType,
-                  style: const TextStyle(
-                    color: dark,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const Icon(Icons.chevron_left_rounded, color: Color(0xFFAAA39A)),
-        ],
-      ),
-    ),
-  );
-
-  Widget get _sectionTitle => const Padding(
-    padding: EdgeInsets.symmetric(horizontal: 20),
+  Widget get _sectionTitle => Padding(
+    padding: EdgeInsets.fromLTRB(20, 28, 20, 0),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'اكتشف مكة',
+          'discover_makkah'.tr(),
           style: TextStyle(
             color: dark,
             fontSize: 27,
@@ -268,7 +253,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         SizedBox(height: 5),
         Text(
-          'أماكن وقصص ومعالم تستحق أن تُرى',
+          'discover_makkah_subtitle'.tr(),
           style: TextStyle(color: gray, fontSize: 13),
         ),
       ],
@@ -283,13 +268,13 @@ class _HomeScreenState extends State<HomeScreen> {
           controller: _placesController,
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
           scrollDirection: Axis.horizontal,
-          reverse: true,
+          reverse: isArabic,
           physics: const BouncingScrollPhysics(),
           itemCount: _places.length,
-          itemBuilder: (_, index) => _placeCard(_places[index]),
+          itemBuilder: (_, index) {
+            return _placeCard(_places[index]);
+          },
         ),
-
-        // سهم التحريك لليمين
         Positioned(
           right: 8,
           top: 95,
@@ -298,8 +283,6 @@ class _HomeScreenState extends State<HomeScreen> {
             onTap: () => _movePlaces(190),
           ),
         ),
-
-        // سهم التحريك لليسار
         Positioned(
           left: 8,
           top: 95,
@@ -312,67 +295,157 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   );
 
-  Widget _placeCard(_PlaceItem place) => GestureDetector(
-    onTap: () => _goTo(2),
-    child: Container(
-      width: 175,
-      margin: const EdgeInsets.only(left: 12),
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(22)),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Image.asset(place.image, fit: BoxFit.cover),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Colors.transparent,
-                  Colors.black.withValues(alpha: .8),
+  Widget _placeCard(_PlaceItem place) {
+    return GestureDetector(
+      onTap: () => _goTo(0),
+      child: Container(
+        width: 175,
+        margin: const EdgeInsets.only(left: 12),
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(22)),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.asset(place.image, fit: BoxFit.cover),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.transparent,
+                    Colors.black.withValues(alpha: .8),
+                  ],
+                ),
+              ),
+            ),
+            Positioned(
+              right: 15,
+              bottom: 15,
+              left: 15,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    place.subtitle.tr(),
+                    style: const TextStyle(
+                      color: Color(0xFFE5CE96),
+                      fontSize: 10,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    place.title.tr(),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ],
               ),
             ),
-          ),
-          Positioned(
-            right: 15,
-            bottom: 15,
-            left: 15,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  place.subtitle,
-                  style: const TextStyle(
-                    color: Color(0xFFE5CE96),
-                    fontSize: 10,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  place.title,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
+    );
+  }
+
+  Widget get _experiencesSection => Padding(
+    padding: const EdgeInsets.fromLTRB(20, 26, 20, 8),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'home_experiences'.tr(),
+          style: TextStyle(
+            color: dark,
+            fontSize: 27,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 5),
+        Text(
+          'home_experiences_subtitle'.tr(),
+          style: TextStyle(color: gray, fontSize: 13),
+        ),
+        const SizedBox(height: 16),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: _experiences.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            childAspectRatio: 1.20,
+          ),
+          itemBuilder: (_, index) {
+            return _experienceCard(_experiences[index]);
+          },
+        ),
+      ],
     ),
   );
+
+  Widget _experienceCard(_ExperienceItem experience) {
+    return GestureDetector(
+      onTap: () {},
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(21),
+          border: Border.all(color: const Color(0xFFE7E0D5)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Container(
+              width: 43,
+              height: 43,
+              decoration: BoxDecoration(
+                color: gold.withValues(alpha: .18),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(experience.icon, color: green, size: 23),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              experience.title.tr(),
+              style: const TextStyle(
+                color: dark,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              experience.subtitle.tr(),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: gray, fontSize: 10, height: 1.4),
+            ),
+            const SizedBox(height: 8),
+
+            const Align(
+              alignment: AlignmentDirectional.bottomEnd,
+              child: Icon(Icons.arrow_back_rounded, color: green, size: 18),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget get _cameraCard => Padding(
     padding: const EdgeInsets.fromLTRB(20, 25, 20, 14),
     child: _actionCard(
       color: green,
       icon: Icons.camera_alt_outlined,
-      title: 'تعرّف على ما تراه',
-      subtitle: 'صوّر المعلم ودع مكة تُرى تتعرف عليه',
+      title: 'recognize_what_you_see'.tr(),
+      subtitle: 'recognize_what_you_see_subtitle'.tr(),
       onTap: () {
         Navigator.push(
           context,
@@ -385,7 +458,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget get _mapCard => Padding(
     padding: const EdgeInsets.symmetric(horizontal: 20),
     child: GestureDetector(
-      onTap: () => _goTo(1),
+      onTap: () => _goTo(2),
       child: Container(
         height: 150,
         padding: const EdgeInsets.all(20),
@@ -408,8 +481,8 @@ class _HomeScreenState extends State<HomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Text(
-                  'استكشف على الخريطة',
+                Text(
+                  'explore_on_map'.tr(),
                   style: TextStyle(
                     color: dark,
                     fontSize: 20,
@@ -417,12 +490,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 const SizedBox(height: 5),
-                const Text(
-                  'شاهد معالم مكة واكتشف مواقعها',
+                Text(
+                  'map_card_subtitle'.tr(),
                   style: TextStyle(color: gray, fontSize: 12),
                 ),
                 const SizedBox(height: 13),
-                _greenButton('افتح الخريطة'),
+                _greenButton('open_map'.tr()),
               ],
             ),
           ],
@@ -431,12 +504,119 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   );
 
-  Widget get _footerText => const Padding(
+  Widget get _heritageSection => Padding(
+    padding: const EdgeInsets.fromLTRB(20, 30, 20, 8),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'heritage_archive'.tr(),
+          style: TextStyle(
+            color: dark,
+            fontSize: 27,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 5),
+        Text(
+          'heritage_archive_subtitle'.tr(),
+          style: TextStyle(color: gray, fontSize: 13),
+        ),
+        const SizedBox(height: 16),
+        SizedBox(
+          height: 190,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            reverse: isArabic,
+            physics: const BouncingScrollPhysics(),
+            children: [
+              _heritageCard(
+                image: 'assets/images/places/masjid_haram.png',
+                title: 'masjid_haram'.tr(),
+                subtitle: 'heritage_masjid_subtitle'.tr(),
+              ),
+
+              _heritageCard(
+                image: 'assets/images/places/ghaar_hiraa.png',
+                title: 'ghaar_hiraa'.tr(),
+                subtitle: 'heritage_hiraa_subtitle'.tr(),
+              ),
+
+              _heritageCard(
+                image: 'assets/images/places/jabal_alnoor.png',
+                title: 'jabal_alnoor'.tr(),
+                subtitle: 'heritage_noor_subtitle'.tr(),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _heritageCard({
+    required String image,
+    required String title,
+    required String subtitle,
+  }) {
+    return Container(
+      width: 190,
+      margin: const EdgeInsets.only(left: 12),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(22)),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.asset(image, fit: BoxFit.cover),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.transparent,
+                  Colors.black.withValues(alpha: .78),
+                ],
+              ),
+            ),
+          ),
+          Positioned(
+            right: 15,
+            left: 15,
+            bottom: 15,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    color: Color(0xFFE5CE96),
+                    fontSize: 10,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget get _footerText => Padding(
     padding: EdgeInsets.fromLTRB(30, 35, 30, 0),
     child: Column(
       children: [
         Text(
-          'مكة تُرى بعينٍ مختلفة',
+          'app_footer_title'.tr(),
           textAlign: TextAlign.center,
           style: TextStyle(
             color: dark,
@@ -446,7 +626,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         SizedBox(height: 7),
         Text(
-          'اكتشف المكان، تعرّف على قصته، وخُذ رحلتك معك.',
+          'app_footer_subtitle'.tr(),
           textAlign: TextAlign.center,
           style: TextStyle(color: gray, fontSize: 12, height: 1.6),
         ),
@@ -457,7 +637,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Directionality(
-      textDirection: TextDirection.rtl,
+      textDirection: textDirection,
       child: Scaffold(
         backgroundColor: background,
         body: IndexedStack(index: _index, children: _pages),
@@ -469,26 +649,21 @@ class _HomeScreenState extends State<HomeScreen> {
           selectedItemColor: green,
           unselectedItemColor: const Color(0xFF99938A),
           elevation: 8,
-          items: const [
+          items: [
             BottomNavigationBarItem(
-              icon: Icon(Icons.home_outlined),
-              activeIcon: Icon(Icons.home_rounded),
-              label: 'الرئيسية',
+              icon: const Icon(Icons.explore_outlined),
+              activeIcon: const Icon(Icons.explore_rounded),
+              label: 'explore'.tr(),
             ),
             BottomNavigationBarItem(
-              icon: Icon(Icons.map_outlined),
-              activeIcon: Icon(Icons.map_rounded),
-              label: 'الخريطة',
+              icon: const Icon(Icons.home_outlined),
+              activeIcon: const Icon(Icons.home_rounded),
+              label: 'home'.tr(),
             ),
             BottomNavigationBarItem(
-              icon: Icon(Icons.explore_outlined),
-              activeIcon: Icon(Icons.explore_rounded),
-              label: 'استكشاف',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.person_outline_rounded),
-              activeIcon: Icon(Icons.person_rounded),
-              label: 'حسابي',
+              icon: const Icon(Icons.map_outlined),
+              activeIcon: const Icon(Icons.map_rounded),
+              label: 'map'.tr(),
             ),
           ],
         ),
@@ -673,4 +848,16 @@ class _PlaceItem {
   final String image;
 
   const _PlaceItem(this.title, this.subtitle, this.image);
+}
+
+class _ExperienceItem {
+  final String title;
+  final String subtitle;
+  final IconData icon;
+
+  const _ExperienceItem({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+  });
 }

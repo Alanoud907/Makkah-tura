@@ -1,3 +1,6 @@
+import 'dart:ui' as ui;
+
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import 'edit_profile_screen.dart';
@@ -19,17 +22,43 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   bool notificationsEnabled = true;
 
+  bool get isArabic => context.locale.languageCode == 'ar';
+
+  ui.TextDirection get textDirection =>
+      isArabic ? ui.TextDirection.rtl : ui.TextDirection.ltr;
+
+  String translatedUserType(String type) {
+    switch (type) {
+      case 'معتمر':
+        return 'visitor_umrah'.tr();
+
+      case 'حاج':
+        return 'visitor_hajj'.tr();
+
+      case 'زائر / سائح':
+        return 'visitor_tourist'.tr();
+
+      case 'غير محدد':
+        return 'user_type_not_specified'.tr();
+
+      default:
+        return type;
+    }
+  }
+
+  String get currentLanguageName {
+    return isArabic ? 'language_arabic'.tr() : 'language_english'.tr();
+  }
+
   @override
   void initState() {
     super.initState();
 
-    // تحميل بيانات المستخدم الحالي
     userName = UserSession.userName;
     userEmail = UserSession.userEmail;
     userType = UserSession.userType;
   }
 
-  // تعديل الملف الشخصي
   Future<void> openEditProfile() async {
     final result = await Navigator.push(
       context,
@@ -53,7 +82,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         userType = updatedUserType;
       });
 
-      // تحديث بيانات المستخدم الحالية داخل الجلسة
       UserSession.updateUser(
         name: updatedName,
         email: updatedEmail,
@@ -62,117 +90,239 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
-  // تسجيل الخروج
+  void showLanguageDialog() {
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return Directionality(
+          textDirection: textDirection,
+          child: AlertDialog(
+            title: Text(
+              'language'.tr(),
+              textDirection: textDirection,
+              textAlign: isArabic ? TextAlign.right : TextAlign.left,
+              style: const TextStyle(
+                color: Color(0xFF287D5A),
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            contentPadding: const EdgeInsets.fromLTRB(20, 15, 20, 10),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _buildLanguageOption(
+                  dialogContext: dialogContext,
+                  locale: const Locale('ar'),
+                  title: 'language_arabic'.tr(),
+                  icon: Icons.language_rounded,
+                ),
+                const SizedBox(height: 10),
+                _buildLanguageOption(
+                  dialogContext: dialogContext,
+                  locale: const Locale('en'),
+                  title: 'language_english'.tr(),
+                  icon: Icons.language_rounded,
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildLanguageOption({
+    required BuildContext dialogContext,
+    required Locale locale,
+    required String title,
+    required IconData icon,
+  }) {
+    final isSelected = context.locale.languageCode == locale.languageCode;
+
+    return InkWell(
+      onTap: () async {
+        Navigator.pop(dialogContext);
+
+        await context.setLocale(locale);
+
+        if (mounted) {
+          setState(() {});
+        }
+      },
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        decoration: BoxDecoration(
+          color: isSelected ? const Color(0xFFE8F3EE) : const Color(0xFFF8F7F2),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: isSelected
+                ? const Color(0xFF287D5A)
+                : const Color(0xFFE5E0D6),
+          ),
+        ),
+        child: Row(
+          textDirection: textDirection,
+          children: [
+            Icon(
+              isSelected
+                  ? Icons.check_circle_rounded
+                  : Icons.radio_button_unchecked_rounded,
+              color: isSelected
+                  ? const Color(0xFF287D5A)
+                  : const Color(0xFFAAAAAA),
+              size: 22,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                title,
+                textDirection: textDirection,
+                textAlign: isArabic ? TextAlign.right : TextAlign.left,
+                style: const TextStyle(
+                  color: Color(0xFF333333),
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Icon(icon, color: const Color(0xFF287D5A), size: 24),
+          ],
+        ),
+      ),
+    );
+  }
+
   void showLogoutDialog() {
     showDialog(
       context: context,
       builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('تسجيل الخروج', textDirection: TextDirection.rtl),
-          content: const Text(
-            'هل أنت متأكد من رغبتك في تسجيل الخروج؟',
-            textDirection: TextDirection.rtl,
-            textAlign: TextAlign.right,
+        return Directionality(
+          textDirection: textDirection,
+          child: AlertDialog(
+            title: Text(
+              'logout'.tr(),
+              textDirection: textDirection,
+              textAlign: isArabic ? TextAlign.right : TextAlign.left,
+            ),
+            content: Text(
+              'logout_confirmation'.tr(),
+              textDirection: textDirection,
+              textAlign: isArabic ? TextAlign.right : TextAlign.left,
+            ),
+            actionsAlignment: isArabic
+                ? MainAxisAlignment.start
+                : MainAxisAlignment.end,
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext);
+                },
+                child: Text(
+                  'cancel'.tr(),
+                  textDirection: textDirection,
+                  style: const TextStyle(color: Color(0xFF777777)),
+                ),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext);
+
+                  UserSession.clear();
+
+                  Navigator.pushAndRemoveUntil(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const LoginScreen(),
+                    ),
+                    (route) => false,
+                  );
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF287D5A),
+                  foregroundColor: Colors.white,
+                ),
+                child: Text('logout'.tr(), textDirection: textDirection),
+              ),
+            ],
           ),
-          actionsAlignment: MainAxisAlignment.start,
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext);
-              },
-              child: const Text(
-                'إلغاء',
-                style: TextStyle(color: Color(0xFF777777)),
-              ),
-            ),
-
-            ElevatedButton(
-              onPressed: () {
-                // إغلاق نافذة التأكيد
-                Navigator.pop(dialogContext);
-
-                // مسح بيانات الجلسة الحالية
-                UserSession.clear();
-
-                // العودة إلى شاشة تسجيل الدخول
-                Navigator.pushAndRemoveUntil(
-                  context,
-                  MaterialPageRoute(builder: (context) => const LoginScreen()),
-                  (route) => false,
-                );
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF287D5A),
-                foregroundColor: Colors.white,
-              ),
-              child: const Text(
-                'تسجيل الخروج',
-                textDirection: TextDirection.rtl,
-              ),
-            ),
-          ],
         );
       },
     );
   }
 
-  // عن التطبيق
   void showAboutDialogBox() {
     showDialog(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: const Text('عن مكة تُرى', textDirection: TextDirection.rtl),
-          content: const Text(
-            'مكة تُرى هو تطبيق يساعد الزائر على استكشاف معالم مكة المكرمة والتعرف عليها بطريقة تفاعلية باستخدام الخريطة وتقنية التعرف على الصور.',
-            textDirection: TextDirection.rtl,
-            textAlign: TextAlign.right,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context);
-              },
-              child: const Text(
-                'حسنًا',
-                style: TextStyle(color: Color(0xFF287D5A)),
-              ),
+      builder: (dialogContext) {
+        return Directionality(
+          textDirection: textDirection,
+          child: AlertDialog(
+            title: Text(
+              'about_app'.tr(),
+              textDirection: textDirection,
+              textAlign: isArabic ? TextAlign.right : TextAlign.left,
             ),
-          ],
+            content: Text(
+              'about_app_description'.tr(),
+              textDirection: textDirection,
+              textAlign: isArabic ? TextAlign.right : TextAlign.left,
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext);
+                },
+                child: Text(
+                  'ok'.tr(),
+                  textDirection: textDirection,
+                  style: const TextStyle(color: Color(0xFF287D5A)),
+                ),
+              ),
+            ],
+          ),
         );
       },
     );
   }
 
-  // المساعدة
   void showHelpDialog() {
     showDialog(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: const Text('المساعدة', textDirection: TextDirection.rtl),
-          content: const Text(
-            'يمكنك استخدام الخريطة لاستكشاف المعالم، أو استخدام ميزة صوّر واكتشف للتعرف على المعلم من خلال الصورة.',
-            textDirection: TextDirection.rtl,
-            textAlign: TextAlign.right,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context);
-              },
-              child: const Text(
-                'حسنًا',
-                style: TextStyle(color: Color(0xFF287D5A)),
-              ),
+      builder: (dialogContext) {
+        return Directionality(
+          textDirection: textDirection,
+          child: AlertDialog(
+            title: Text(
+              'help'.tr(),
+              textDirection: textDirection,
+              textAlign: isArabic ? TextAlign.right : TextAlign.left,
             ),
-          ],
+            content: Text(
+              'help_description'.tr(),
+              textDirection: textDirection,
+              textAlign: isArabic ? TextAlign.right : TextAlign.left,
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext);
+                },
+                child: Text(
+                  'ok'.tr(),
+                  textDirection: textDirection,
+                  style: const TextStyle(color: Color(0xFF287D5A)),
+                ),
+              ),
+            ],
+          ),
         );
       },
     );
   }
 
-  // المفضلة
   void openFavorites() {
     Navigator.push(
       context,
@@ -182,290 +332,317 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8F7F2),
+    final displayName = userName.isEmpty ? 'default_user_name'.tr() : userName;
 
-      appBar: AppBar(
+    final displayEmail = userEmail.isEmpty ? 'no_email'.tr() : userEmail;
+
+    return Directionality(
+      textDirection: textDirection,
+      child: Scaffold(
         backgroundColor: const Color(0xFFF8F7F2),
-        elevation: 0,
-        centerTitle: true,
-        title: const Text(
-          'حسابي',
-          textDirection: TextDirection.rtl,
-          style: TextStyle(
-            color: Color(0xFF287D5A),
-            fontSize: 22,
-            fontWeight: FontWeight.bold,
+
+        appBar: AppBar(
+          backgroundColor: const Color(0xFFF8F7F2),
+          elevation: 0,
+          centerTitle: true,
+          title: Text(
+            'my_account'.tr(),
+            textDirection: textDirection,
+            style: const TextStyle(
+              color: Color(0xFF287D5A),
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
-      ),
 
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-          child: Column(
-            children: [
-              // صورة وبيانات المستخدم
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(22),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                child: Column(
-                  children: [
-                    Container(
-                      width: 85,
-                      height: 85,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFF7F0DC),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.person_outline_rounded,
-                        color: Color(0xFF287D5A),
-                        size: 48,
-                      ),
-                    ),
-
-                    const SizedBox(height: 15),
-
-                    Text(
-                      userName.isEmpty ? 'مستخدم مكة تُرى' : userName,
-                      textDirection: TextDirection.rtl,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Color(0xFF333333),
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-
-                    const SizedBox(height: 5),
-
-                    Text(
-                      userEmail.isEmpty ? 'لا يوجد بريد إلكتروني' : userEmail,
-                      textDirection: TextDirection.ltr,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Color(0xFF888888),
-                        fontSize: 13,
-                      ),
-                    ),
-
-                    const SizedBox(height: 12),
-
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 15,
-                        vertical: 7,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE8F3EE),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        userType,
-                        textDirection: TextDirection.rtl,
-                        style: const TextStyle(
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+            child: Column(
+              children: [
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(22),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 85,
+                        height: 85,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFF7F0DC),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.person_outline_rounded,
                           color: Color(0xFF287D5A),
-                          fontSize: 13,
+                          size: 48,
+                        ),
+                      ),
+
+                      const SizedBox(height: 15),
+
+                      Text(
+                        displayName,
+                        textDirection: textDirection,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Color(0xFF333333),
+                          fontSize: 20,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                    ),
 
-                    const SizedBox(height: 18),
+                      const SizedBox(height: 5),
 
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        onPressed: openEditProfile,
-                        icon: const Icon(Icons.edit_outlined, size: 19),
-                        label: const Text(
-                          'تعديل الملف الشخصي',
-                          textDirection: TextDirection.rtl,
+                      Text(
+                        displayEmail,
+                        textDirection: ui.TextDirection.ltr,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Color(0xFF888888),
+                          fontSize: 13,
                         ),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFF287D5A),
-                          side: const BorderSide(color: Color(0xFF287D5A)),
-                          padding: const EdgeInsets.symmetric(vertical: 13),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(15),
+                      ),
+
+                      const SizedBox(height: 12),
+
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 15,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE8F3EE),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          translatedUserType(userType),
+                          textDirection: textDirection,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Color(0xFF287D5A),
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
 
-              const SizedBox(height: 20),
+                      const SizedBox(height: 18),
 
-              // معلومات الحساب
-              _buildSectionTitle('معلومات الحساب'),
-
-              const SizedBox(height: 10),
-
-              _buildInfoCard(
-                icon: Icons.person_outline_rounded,
-                title: 'الاسم',
-                value: userName.isEmpty ? 'مستخدم مكة تُرى' : userName,
-              ),
-
-              const SizedBox(height: 10),
-
-              _buildInfoCard(
-                icon: Icons.email_outlined,
-                title: 'البريد الإلكتروني',
-                value: userEmail.isEmpty ? 'لا يوجد بريد إلكتروني' : userEmail,
-              ),
-
-              const SizedBox(height: 10),
-
-              _buildInfoCard(
-                icon: Icons.location_on_outlined,
-                title: 'نوع الزيارة',
-                value: userType,
-              ),
-
-              const SizedBox(height: 25),
-
-              // الإعدادات
-              _buildSectionTitle('الإعدادات'),
-
-              const SizedBox(height: 10),
-
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Row(
-                  children: [
-                    Switch(
-                      value: notificationsEnabled,
-                      activeThumbColor: const Color(0xFF287D5A),
-                      onChanged: (value) {
-                        setState(() {
-                          notificationsEnabled = value;
-                        });
-                      },
-                    ),
-
-                    const SizedBox(width: 8),
-
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            'الإشعارات',
-                            textDirection: TextDirection.rtl,
-                            style: TextStyle(
-                              color: Color(0xFF333333),
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: openEditProfile,
+                          icon: const Icon(Icons.edit_outlined, size: 19),
+                          label: Text(
+                            'edit_profile'.tr(),
+                            textDirection: textDirection,
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFF287D5A),
+                            side: const BorderSide(color: Color(0xFF287D5A)),
+                            padding: const EdgeInsets.symmetric(vertical: 13),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(15),
                             ),
                           ),
-                          SizedBox(height: 3),
-                          Text(
-                            'السماح باستقبال الإشعارات',
-                            textDirection: TextDirection.rtl,
-                            style: TextStyle(
-                              color: Color(0xFF888888),
-                              fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 20),
+
+                _buildSectionTitle('account_information'.tr()),
+
+                const SizedBox(height: 10),
+
+                _buildInfoCard(
+                  icon: Icons.person_outline_rounded,
+                  title: 'name'.tr(),
+                  value: displayName,
+                ),
+
+                const SizedBox(height: 10),
+
+                _buildInfoCard(
+                  icon: Icons.email_outlined,
+                  title: 'email'.tr(),
+                  value: displayEmail,
+                  forceLtr: true,
+                ),
+
+                const SizedBox(height: 10),
+
+                _buildInfoCard(
+                  icon: Icons.location_on_outlined,
+                  title: 'visit_type'.tr(),
+                  value: translatedUserType(userType),
+                ),
+
+                const SizedBox(height: 25),
+
+                _buildSectionTitle('settings'.tr()),
+
+                const SizedBox(height: 10),
+
+                // الإشعارات
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Row(
+                    textDirection: textDirection,
+                    children: [
+                      Switch(
+                        value: notificationsEnabled,
+                        activeThumbColor: const Color(0xFF287D5A),
+                        onChanged: (value) {
+                          setState(() {
+                            notificationsEnabled = value;
+                          });
+                        },
+                      ),
+
+                      const SizedBox(width: 8),
+
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: isArabic
+                              ? CrossAxisAlignment.end
+                              : CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'notifications'.tr(),
+                              textDirection: textDirection,
+                              textAlign: isArabic
+                                  ? TextAlign.right
+                                  : TextAlign.left,
+                              style: const TextStyle(
+                                color: Color(0xFF333333),
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
-                          ),
-                        ],
+
+                            const SizedBox(height: 3),
+
+                            Text(
+                              'notifications_description'.tr(),
+                              textDirection: textDirection,
+                              textAlign: isArabic
+                                  ? TextAlign.right
+                                  : TextAlign.left,
+                              style: const TextStyle(
+                                color: Color(0xFF888888),
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      const SizedBox(width: 12),
+
+                      _buildIconBox(Icons.notifications_none_rounded),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 10),
+
+                // اللغة
+                _buildActionCard(
+                  icon: Icons.language_rounded,
+                  title: 'language'.tr(),
+                  subtitle: currentLanguageName,
+                  onTap: showLanguageDialog,
+                ),
+
+                const SizedBox(height: 10),
+
+                _buildActionCard(
+                  icon: Icons.favorite_border_rounded,
+                  title: 'favorites'.tr(),
+                  subtitle: 'favorites_description'.tr(),
+                  onTap: openFavorites,
+                ),
+
+                const SizedBox(height: 10),
+
+                _buildActionCard(
+                  icon: Icons.info_outline_rounded,
+                  title: 'about_app'.tr(),
+                  subtitle: 'about_app_short'.tr(),
+                  onTap: showAboutDialogBox,
+                ),
+
+                const SizedBox(height: 10),
+
+                _buildActionCard(
+                  icon: Icons.help_outline_rounded,
+                  title: 'help'.tr(),
+                  subtitle: 'help_short'.tr(),
+                  onTap: showHelpDialog,
+                ),
+
+                const SizedBox(height: 25),
+
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: showLogoutDialog,
+                    icon: const Icon(Icons.logout_rounded),
+                    label: Text('logout'.tr(), textDirection: textDirection),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.redAccent,
+                      side: const BorderSide(color: Colors.redAccent),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
                       ),
                     ),
-
-                    const SizedBox(width: 12),
-
-                    _buildIconBox(Icons.notifications_none_rounded),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 10),
-
-              _buildActionCard(
-                icon: Icons.favorite_border_rounded,
-                title: 'المفضلة',
-                subtitle: 'الأماكن التي أضفتها إلى المفضلة',
-                onTap: openFavorites,
-              ),
-
-              const SizedBox(height: 10),
-
-              _buildActionCard(
-                icon: Icons.info_outline_rounded,
-                title: 'عن مكة تُرى',
-                subtitle: 'تعرف أكثر على التطبيق',
-                onTap: showAboutDialogBox,
-              ),
-
-              const SizedBox(height: 10),
-
-              _buildActionCard(
-                icon: Icons.help_outline_rounded,
-                title: 'المساعدة',
-                subtitle: 'تعرف على طريقة استخدام التطبيق',
-                onTap: showHelpDialog,
-              ),
-
-              const SizedBox(height: 25),
-
-              // تسجيل الخروج
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: showLogoutDialog,
-                  icon: const Icon(Icons.logout_rounded),
-                  label: const Text(
-                    'تسجيل الخروج',
-                    textDirection: TextDirection.rtl,
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.redAccent,
-                    side: const BorderSide(color: Colors.redAccent),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
                   ),
                 ),
-              ),
 
-              const SizedBox(height: 25),
+                const SizedBox(height: 25),
 
-              const Text(
-                'مكة تُرى',
-                textDirection: TextDirection.rtl,
-                style: TextStyle(
-                  color: Color(0xFF287D5A),
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
+                Text(
+                  'app_name'.tr(),
+                  textDirection: textDirection,
+                  style: const TextStyle(
+                    color: Color(0xFF287D5A),
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-              ),
 
-              const SizedBox(height: 5),
+                const SizedBox(height: 5),
 
-              const Text(
-                'استكشف مكة بطريقة مختلفة',
-                textDirection: TextDirection.rtl,
-                style: TextStyle(color: Color(0xFF999999), fontSize: 12),
-              ),
+                Text(
+                  'app_footer_short'.tr(),
+                  textDirection: textDirection,
+                  style: const TextStyle(
+                    color: Color(0xFF999999),
+                    fontSize: 12,
+                  ),
+                ),
 
-              const SizedBox(height: 20),
-            ],
+                const SizedBox(height: 20),
+              ],
+            ),
           ),
         ),
       ),
@@ -474,10 +651,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _buildSectionTitle(String title) {
     return Align(
-      alignment: Alignment.centerRight,
+      alignment: isArabic ? Alignment.centerRight : Alignment.centerLeft,
       child: Text(
         title,
-        textDirection: TextDirection.rtl,
+        textDirection: textDirection,
         style: const TextStyle(
           color: Color(0xFF287D5A),
           fontSize: 20,
@@ -503,6 +680,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     required IconData icon,
     required String title,
     required String value,
+    bool forceLtr = false,
   }) {
     return Container(
       width: double.infinity,
@@ -512,6 +690,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         borderRadius: BorderRadius.circular(18),
       ),
       child: Row(
+        textDirection: textDirection,
         children: [
           _buildIconBox(icon),
 
@@ -519,11 +698,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
           Expanded(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
+              crossAxisAlignment: isArabic
+                  ? CrossAxisAlignment.end
+                  : CrossAxisAlignment.start,
               children: [
                 Text(
                   title,
-                  textDirection: TextDirection.rtl,
+                  textDirection: textDirection,
+                  textAlign: isArabic ? TextAlign.right : TextAlign.left,
                   style: const TextStyle(
                     color: Color(0xFF888888),
                     fontSize: 12,
@@ -534,8 +716,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                 Text(
                   value,
-                  textDirection: TextDirection.rtl,
-                  textAlign: TextAlign.right,
+                  textDirection: forceLtr
+                      ? ui.TextDirection.ltr
+                      : textDirection,
+                  textAlign: forceLtr
+                      ? TextAlign.left
+                      : (isArabic ? TextAlign.right : TextAlign.left),
                   style: const TextStyle(
                     color: Color(0xFF333333),
                     fontSize: 15,
@@ -567,10 +753,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
           borderRadius: BorderRadius.circular(18),
         ),
         child: Row(
+          textDirection: textDirection,
           children: [
-            const Icon(
-              Icons.arrow_back_ios_rounded,
-              color: Color(0xFF287D5A),
+            Icon(
+              isArabic
+                  ? Icons.arrow_back_ios_rounded
+                  : Icons.arrow_forward_ios_rounded,
+              color: const Color(0xFF287D5A),
               size: 16,
             ),
 
@@ -578,11 +767,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
             Expanded(
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
+                crossAxisAlignment: isArabic
+                    ? CrossAxisAlignment.end
+                    : CrossAxisAlignment.start,
                 children: [
                   Text(
                     title,
-                    textDirection: TextDirection.rtl,
+                    textDirection: textDirection,
+                    textAlign: isArabic ? TextAlign.right : TextAlign.left,
                     style: const TextStyle(
                       color: Color(0xFF333333),
                       fontSize: 16,
@@ -594,7 +786,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                   Text(
                     subtitle,
-                    textDirection: TextDirection.rtl,
+                    textDirection: textDirection,
+                    textAlign: isArabic ? TextAlign.right : TextAlign.left,
                     style: const TextStyle(
                       color: Color(0xFF888888),
                       fontSize: 12,

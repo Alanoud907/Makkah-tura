@@ -1,3 +1,6 @@
+import 'dart:ui' as ui;
+
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../place/place_details_screen.dart';
@@ -40,6 +43,46 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     },
   ];
 
+  bool get isArabic => context.locale.languageCode == 'ar';
+
+  ui.TextDirection get textDirection =>
+      isArabic ? ui.TextDirection.rtl : ui.TextDirection.ltr;
+
+  String placeName(String name) {
+    switch (name) {
+      case 'غار حراء':
+        return 'ghaar_hiraa'.tr();
+
+      case 'المسجد الحرام':
+        return 'masjid_haram'.tr();
+
+      case 'جبل النور':
+        return 'jabal_alnoor'.tr();
+
+      case 'جبل ثور':
+        return 'jabal_thawr'.tr();
+
+      default:
+        return name;
+    }
+  }
+
+  String categoryName(String category) {
+    switch (category) {
+      case 'دينية':
+        return 'category_religious'.tr();
+
+      case 'تاريخية':
+        return 'category_historical'.tr();
+
+      case 'طبيعية':
+        return 'category_natural'.tr();
+
+      default:
+        return category;
+    }
+  }
+
   List<Map<String, dynamic>> get favoritePlaces {
     final favoriteNames = FavoritesService.favoritePlaces;
 
@@ -48,7 +91,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
         .toList();
   }
 
-  void openPlaceDetails(Map<String, dynamic> place) async {
+  Future<void> openPlaceDetails(Map<String, dynamic> place) async {
     await Navigator.push(
       context,
       MaterialPageRoute(
@@ -61,19 +104,25 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
       ),
     );
 
-    setState(() {});
+    if (mounted) {
+      setState(() {});
+    }
   }
 
-  void removeFavorite(String placeName) {
+  void removeFavorite(String placeNameValue) {
     setState(() {
-      FavoritesService.removeFavorite(placeName);
+      FavoritesService.removeFavorite(placeNameValue);
     });
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'تمت إزالة المعلم من المفضلة',
-          textDirection: TextDirection.rtl,
+      SnackBar(
+        content: Directionality(
+          textDirection: textDirection,
+          child: Text(
+            'favorite_removed'.tr(),
+            textDirection: textDirection,
+            textAlign: isArabic ? TextAlign.right : TextAlign.left,
+          ),
         ),
       ),
     );
@@ -83,50 +132,56 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
   Widget build(BuildContext context) {
     final favorites = favoritePlaces;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8F7F2),
-
-      appBar: AppBar(
+    return Directionality(
+      textDirection: textDirection,
+      child: Scaffold(
         backgroundColor: const Color(0xFFF8F7F2),
-        elevation: 0,
-        centerTitle: true,
 
-        leading: IconButton(
-          onPressed: () {
-            Navigator.pop(context);
-          },
-          icon: const Icon(
-            Icons.arrow_back_ios_new_rounded,
-            color: Color(0xFF287D5A),
+        appBar: AppBar(
+          backgroundColor: const Color(0xFFF8F7F2),
+          elevation: 0,
+          centerTitle: true,
+
+          leading: IconButton(
+            onPressed: () {
+              Navigator.pop(context);
+            },
+            icon: Icon(
+              isArabic
+                  ? Icons.arrow_back_ios_new_rounded
+                  : Icons.arrow_forward_ios_rounded,
+              color: const Color(0xFF287D5A),
+            ),
+          ),
+
+          title: Text(
+            'favorites'.tr(),
+            textDirection: textDirection,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Color(0xFF287D5A),
+              fontSize: 21,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
 
-        title: const Text(
-          'المفضلة',
-          textDirection: TextDirection.rtl,
-          style: TextStyle(
-            color: Color(0xFF287D5A),
-            fontSize: 21,
-            fontWeight: FontWeight.bold,
-          ),
+        body: SafeArea(
+          child: favorites.isEmpty
+              ? _buildEmptyState()
+              : ListView.builder(
+                  padding: const EdgeInsets.all(20),
+                  itemCount: favorites.length,
+                  itemBuilder: (context, index) {
+                    final place = favorites[index];
+
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: _buildFavoriteCard(place),
+                    );
+                  },
+                ),
         ),
-      ),
-
-      body: SafeArea(
-        child: favorites.isEmpty
-            ? _buildEmptyState()
-            : ListView.builder(
-                padding: const EdgeInsets.all(20),
-                itemCount: favorites.length,
-                itemBuilder: (context, index) {
-                  final place = favorites[index];
-
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 14),
-                    child: _buildFavoriteCard(place),
-                  );
-                },
-              ),
       ),
     );
   }
@@ -154,11 +209,11 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
 
             const SizedBox(height: 20),
 
-            const Text(
-              'لا توجد أماكن في المفضلة',
-              textDirection: TextDirection.rtl,
+            Text(
+              'favorites_empty'.tr(),
+              textDirection: textDirection,
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 color: Color(0xFF333333),
                 fontSize: 19,
                 fontWeight: FontWeight.bold,
@@ -167,11 +222,11 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
 
             const SizedBox(height: 8),
 
-            const Text(
-              'أضف المعالم التي تهمك إلى المفضلة لتجدها هنا بسهولة.',
-              textDirection: TextDirection.rtl,
+            Text(
+              'favorites_empty_description'.tr(),
+              textDirection: textDirection,
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 color: Color(0xFF888888),
                 fontSize: 14,
                 height: 1.6,
@@ -189,17 +244,20 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
         openPlaceDetails(place);
       },
       borderRadius: BorderRadius.circular(20),
+
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(20),
         ),
+
         child: Row(
-          textDirection: TextDirection.rtl,
+          textDirection: textDirection,
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(16),
+
               child: Image.asset(
                 place['image'],
                 width: 85,
@@ -212,12 +270,15 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
 
             Expanded(
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
+                crossAxisAlignment: isArabic
+                    ? CrossAxisAlignment.end
+                    : CrossAxisAlignment.start,
+
                 children: [
                   Text(
-                    place['name'],
-                    textDirection: TextDirection.rtl,
-                    textAlign: TextAlign.right,
+                    placeName(place['name']),
+                    textDirection: textDirection,
+                    textAlign: isArabic ? TextAlign.right : TextAlign.left,
                     style: const TextStyle(
                       color: Color(0xFF333333),
                       fontSize: 17,
@@ -227,22 +288,31 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
 
                   const SizedBox(height: 7),
 
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF7F0DC),
-                      borderRadius: BorderRadius.circular(9),
-                    ),
-                    child: Text(
-                      place['category'],
-                      textDirection: TextDirection.rtl,
-                      style: const TextStyle(
-                        color: Color(0xFF287D5A),
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
+                  Align(
+                    alignment: isArabic
+                        ? Alignment.centerRight
+                        : Alignment.centerLeft,
+
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
+
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF7F0DC),
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+
+                      child: Text(
+                        categoryName(place['category']),
+                        textDirection: textDirection,
+                        textAlign: isArabic ? TextAlign.right : TextAlign.left,
+                        style: const TextStyle(
+                          color: Color(0xFF287D5A),
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                   ),
@@ -256,6 +326,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
               onPressed: () {
                 removeFavorite(place['name']);
               },
+
               icon: const Icon(
                 Icons.favorite_rounded,
                 color: Color(0xFF287D5A),
