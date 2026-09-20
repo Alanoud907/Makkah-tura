@@ -18,33 +18,12 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   String userName = '';
   String userEmail = '';
-  String userType = 'غير محدد';
-
   bool notificationsEnabled = true;
 
   bool get isArabic => context.locale.languageCode == 'ar';
 
   ui.TextDirection get textDirection =>
       isArabic ? ui.TextDirection.rtl : ui.TextDirection.ltr;
-
-  String translatedUserType(String type) {
-    switch (type) {
-      case 'معتمر':
-        return 'visitor_umrah'.tr();
-
-      case 'حاج':
-        return 'visitor_hajj'.tr();
-
-      case 'زائر / سائح':
-        return 'visitor_tourist'.tr();
-
-      case 'غير محدد':
-        return 'user_type_not_specified'.tr();
-
-      default:
-        return type;
-    }
-  }
 
   String get currentLanguageName {
     return isArabic ? 'language_arabic'.tr() : 'language_english'.tr();
@@ -56,37 +35,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     userName = UserSession.userName;
     userEmail = UserSession.userEmail;
-    userType = UserSession.userType;
   }
 
   Future<void> openEditProfile() async {
     final result = await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => EditProfileScreen(
-          currentName: userName,
-          currentEmail: userEmail,
-          currentUserType: userType,
-        ),
+        builder: (context) =>
+            EditProfileScreen(currentName: userName, currentEmail: userEmail),
       ),
     );
 
     if (result != null && result is Map<String, String>) {
       final updatedName = result['name'] ?? userName;
       final updatedEmail = result['email'] ?? userEmail;
-      final updatedUserType = result['userType'] ?? userType;
 
       setState(() {
         userName = updatedName;
         userEmail = updatedEmail;
-        userType = updatedUserType;
       });
 
-      UserSession.updateUser(
-        name: updatedName,
-        email: updatedEmail,
-        userType: updatedUserType,
-      );
+      UserSession.updateUser(name: updatedName, email: updatedEmail);
     }
   }
 
@@ -411,27 +380,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                       const SizedBox(height: 12),
 
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 15,
-                          vertical: 7,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE8F3EE),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          translatedUserType(userType),
-                          textDirection: textDirection,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Color(0xFF287D5A),
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-
                       const SizedBox(height: 18),
 
                       SizedBox(
@@ -479,12 +427,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
 
                 const SizedBox(height: 10),
-
-                _buildInfoCard(
-                  icon: Icons.location_on_outlined,
-                  title: 'visit_type'.tr(),
-                  value: translatedUserType(userType),
-                ),
 
                 const SizedBox(height: 25),
 

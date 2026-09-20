@@ -33,7 +33,6 @@
   "password_mismatch": "Passwords do not match",
   "password_min_length": "Password must be at least 6 characters",
   "register_success": "Account created successfully",
-  "choose_visit_type": "You can now choose your visit type",
   "onboarding": {
     "discover_title": "Discover Makkah",
     "discover_description": "Learn about the landmarks and places in Makkah in an easy and simple way.",
@@ -45,15 +44,6 @@
   "heritage_masjid_subtitle": "From the heart of Makkah",
   "heritage_hiraa_subtitle": "From the memory of the place",
   "heritage_noor_subtitle": "A landmark of Makkah",
-  "visitor_type_title": "How would you like to explore Makkah?",
-  "visitor_type_subtitle": "Choose your visit type for a better experience",
-  "visitor_umrah": "Umrah Visitor",
-  "visitor_umrah_description": "Explore Makkah for Umrah",
-  "visitor_hajj": "Hajj Visitor",
-  "visitor_hajj_description": "Explore Makkah for Hajj",
-  "visitor_tourist": "Visitor / Tourist",
-  "visitor_tourist_description": "Explore Makkah landmarks",
-  "visitor_type_required": "Please choose a visit type first",
   "user_not_found": "Unable to identify the current user",
   "masjid_haram": "Masjid al-Haram",
   "masjid_haram_subtitle": "Makkah's most iconic landmark",
@@ -148,7 +138,6 @@
   "cancel": "Cancel",
   "my_account": "My Account",
   "account_information": "Account Information",
-  "visit_type": "Visit Type",
   "settings": "Settings",
   "notifications": "Notifications",
   "notifications_description": "Allow notifications",
@@ -165,7 +154,6 @@
   "ok": "OK",
   "default_user_name": "Makkah Tura User",
   "no_email": "No email address",
-  "user_type_not_specified": "Not specified",
   "app_footer_short": "Explore Makkah differently",
   "adhkar": "Adhkar",
   "selected_adhkar": "Selected Adhkar",
@@ -189,6 +177,5 @@
   "salawat_count": "10 times",
   "language_arabic": "Arabic",
   "language_english": "English",
-  "favorites_empty": "No places in favorites",
-"favorites_empty_description": "Add landmarks you care about to your favorites to find them here easily"
+  "account_ready": "Your account is ready. You can now log in and start exploring Makkah."
 }

@@ -3,16 +3,14 @@ import 'dart:ui' as ui;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
-import '../adhkar/adhkar_screen.dart';
 import '../camera/camera_screen.dart';
 import '../map/map_screen.dart';
 import '../place/places_screen.dart';
 import '../profile/profile_screen.dart';
+import '../adhkar/adhkar_screen.dart';
 
 class HomeScreen extends StatefulWidget {
-  final String visitorType;
-
-  const HomeScreen({super.key, required this.visitorType});
+  const HomeScreen({super.key});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -51,7 +49,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  List<Widget> get _pages => [
+  late final List<Widget> _pages = [
     PlacesScreen(onBack: () => _goTo(1)),
     _home,
     MapScreen(onBack: () => _goTo(1)),

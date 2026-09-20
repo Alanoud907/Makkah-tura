@@ -20,12 +20,7 @@ class AuthService {
       final response = await http.post(
         Uri.parse('$baseUrl/register'),
         headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'name': name,
-          'email': email,
-          'password': password,
-          'user_type': 'غير محدد',
-        }),
+        body: jsonEncode({'name': name, 'email': email, 'password': password}),
       );
 
       final data = jsonDecode(response.body);
@@ -80,7 +75,6 @@ class AuthService {
     required int userId,
     String? name,
     String? email,
-    String? userType,
   }) async {
     try {
       final Map<String, dynamic> body = {};
@@ -91,10 +85,6 @@ class AuthService {
 
       if (email != null) {
         body['email'] = email;
-      }
-
-      if (userType != null) {
-        body['user_type'] = userType;
       }
 
       final response = await http.put(

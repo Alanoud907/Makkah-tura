@@ -131,7 +131,6 @@ def register():
         name = data.get("name", "").strip()
         email = data.get("email", "").strip().lower()
         password = data.get("password", "").strip()
-        user_type = data.get("user_type", "").strip()
 
         # -------------------------------------
         # التحقق من البيانات
@@ -161,11 +160,6 @@ def register():
                 "error": "كلمة المرور يجب أن تكون 6 أحرف على الأقل"
             }), 400
 
-        if not user_type:
-            return jsonify({
-                "success": False,
-                "error": "نوع المستخدم مطلوب"
-            }), 400
 
         # -------------------------------------
         # الاتصال بقاعدة البيانات
@@ -214,12 +208,10 @@ def register():
             (
                 name,
                 email,
-                password_hash,
-                user_type
+                password_hash
             )
             VALUES
             (
-                %s,
                 %s,
                 %s,
                 %s
@@ -228,8 +220,7 @@ def register():
             (
                 name,
                 email,
-                password_hash,
-                user_type
+                password_hash
             )
         )
 
@@ -250,8 +241,7 @@ def register():
             "user": {
                 "id": user_id,
                 "name": name,
-                "email": email,
-                "user_type": user_type
+                "email": email
             }
         }), 201
 
@@ -309,7 +299,6 @@ def login():
                 name,
                 email,
                 password_hash,
-                user_type,
                 created_at
             FROM users
             WHERE email = %s
@@ -361,8 +350,7 @@ def login():
             "user": {
                 "id": user["id"],
                 "name": user["name"],
-                "email": user["email"],
-                "user_type": user["user_type"]
+                "email": user["email"]
             }
         }), 200
 
@@ -389,22 +377,13 @@ def update_user(user_id):
 
         name = data.get("name")
         email = data.get("email")
-        user_type = data.get("user_type")
-
-        # -------------------------------------
-        # الاتصال بقاعدة البيانات
-        # -------------------------------------
 
         connection = get_db_connection()
         cursor = connection.cursor(dictionary=True)
 
-        # -------------------------------------
-        # التأكد من وجود المستخدم
-        # -------------------------------------
-
         cursor.execute(
             """
-            SELECT id, name, email, user_type
+            SELECT id, name, email
             FROM users
             WHERE id = %s
             """,
@@ -422,10 +401,6 @@ def update_user(user_id):
                 "error": "المستخدم غير موجود"
             }), 404
 
-        # -------------------------------------
-        # استخدام البيانات الحالية إذا لم يتم إرسالها
-        # -------------------------------------
-
         updated_name = (
             name.strip()
             if isinstance(name, str) and name.strip()
@@ -438,16 +413,6 @@ def update_user(user_id):
             else user["email"]
         )
 
-        updated_user_type = (
-            user_type.strip()
-            if isinstance(user_type, str) and user_type.strip()
-            else user["user_type"]
-        )
-
-        # -------------------------------------
-        # التحقق من الاسم
-        # -------------------------------------
-
         if not updated_name:
             cursor.close()
             connection.close()
@@ -457,10 +422,6 @@ def update_user(user_id):
                 "error": "الاسم مطلوب"
             }), 400
 
-        # -------------------------------------
-        # التحقق من البريد
-        # -------------------------------------
-
         if not updated_email:
             cursor.close()
             connection.close()
@@ -469,10 +430,6 @@ def update_user(user_id):
                 "success": False,
                 "error": "البريد الإلكتروني مطلوب"
             }), 400
-
-        # -------------------------------------
-        # التأكد من عدم استخدام البريد من مستخدم آخر
-        # -------------------------------------
 
         cursor.execute(
             """
@@ -494,23 +451,17 @@ def update_user(user_id):
                 "error": "البريد الإلكتروني مستخدم بالفعل"
             }), 409
 
-        # -------------------------------------
-        # تحديث المستخدم
-        # -------------------------------------
-
         cursor.execute(
             """
             UPDATE users
             SET
                 name = %s,
-                email = %s,
-                user_type = %s
+                email = %s
             WHERE id = %s
             """,
             (
                 updated_name,
                 updated_email,
-                updated_user_type,
                 user_id
             )
         )
@@ -520,18 +471,13 @@ def update_user(user_id):
         cursor.close()
         connection.close()
 
-        # -------------------------------------
-        # النتيجة
-        # -------------------------------------
-
         return jsonify({
             "success": True,
             "message": "تم تحديث بيانات المستخدم بنجاح",
             "user": {
                 "id": user_id,
                 "name": updated_name,
-                "email": updated_email,
-                "user_type": updated_user_type
+                "email": updated_email
             }
         }), 200
 

@@ -7,7 +7,7 @@ import '../../services/auth_service.dart';
 import '../../services/user_session.dart';
 
 import 'register_screen.dart';
-import '../visitor/visitor_type_screen.dart';
+import '../home/home_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -75,7 +75,6 @@ class _LoginScreenState extends State<LoginScreen> {
         id: int.parse(user['id'].toString()),
         name: user['name']?.toString() ?? '',
         email: user['email']?.toString() ?? '',
-        userType: user['user_type']?.toString() ?? 'غير محدد',
       );
 
       if (!mounted) return;
@@ -84,7 +83,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (context) => const VisitorTypeScreen()),
+        MaterialPageRoute(builder: (context) => const HomeScreen()),
       );
     } catch (e) {
       if (!mounted) return;

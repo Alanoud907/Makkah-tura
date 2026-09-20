@@ -9,13 +9,11 @@ import '../../services/user_session.dart';
 class EditProfileScreen extends StatefulWidget {
   final String currentName;
   final String currentEmail;
-  final String currentUserType;
 
   const EditProfileScreen({
     super.key,
     required this.currentName,
     required this.currentEmail,
-    required this.currentUserType,
   });
 
   @override
@@ -26,33 +24,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late final TextEditingController nameController;
   late final TextEditingController emailController;
 
-  late String selectedUserType;
-
   bool isSaving = false;
-
-  // القيم الداخلية تبقى بالعربي حتى لا نكسر الـBackend
-  final List<String> userTypes = ['معتمر', 'حاج', 'زائر / سائح'];
 
   bool get isArabic => context.locale.languageCode == 'ar';
 
   ui.TextDirection get textDirection =>
       isArabic ? ui.TextDirection.rtl : ui.TextDirection.ltr;
-
-  String userTypeLabel(String type) {
-    switch (type) {
-      case 'معتمر':
-        return 'visitor_umrah'.tr();
-
-      case 'حاج':
-        return 'visitor_hajj'.tr();
-
-      case 'زائر / سائح':
-        return 'visitor_tourist'.tr();
-
-      default:
-        return type;
-    }
-  }
 
   @override
   void initState() {
@@ -62,11 +39,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
     emailController = TextEditingController(text: widget.currentEmail);
 
-    selectedUserType = widget.currentUserType;
-
-    if (!userTypes.contains(selectedUserType)) {
-      selectedUserType = 'زائر / سائح';
-    }
   }
 
   @override
@@ -121,7 +93,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         userId: UserSession.userId!,
         name: name,
         email: email,
-        userType: selectedUserType,
       );
 
       final user = Map<String, dynamic>.from(result['user'] ?? {});
@@ -129,7 +100,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       UserSession.updateUser(
         name: user['name']?.toString() ?? name,
         email: user['email']?.toString() ?? email,
-        userType: user['user_type']?.toString() ?? selectedUserType,
       );
 
       if (!mounted) return;
@@ -149,7 +119,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       Navigator.pop(context, {
         'name': user['name']?.toString() ?? name,
         'email': user['email']?.toString() ?? email,
-        'userType': user['user_type']?.toString() ?? selectedUserType,
       });
     } catch (e) {
       if (!mounted) return;
@@ -288,67 +257,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 ),
 
                 const SizedBox(height: 15),
-
-                Container(
-                  width: double.infinity,
-
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 17,
-                    vertical: 5,
-                  ),
-
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFE0E0E0)),
-                  ),
-
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
-                      value: selectedUserType,
-                      isExpanded: true,
-
-                      alignment: isArabic
-                          ? Alignment.centerRight
-                          : Alignment.centerLeft,
-
-                      icon: const Icon(
-                        Icons.keyboard_arrow_down,
-                        color: Color(0xFF287D5A),
-                      ),
-
-                      items: userTypes.map((type) {
-                        return DropdownMenuItem<String>(
-                          value: type,
-
-                          child: Text(
-                            userTypeLabel(type),
-                            textDirection: textDirection,
-                            textAlign: isArabic
-                                ? TextAlign.right
-                                : TextAlign.left,
-                            style: const TextStyle(
-                              color: Color(0xFF333333),
-                              fontSize: 15,
-                            ),
-                          ),
-                        );
-                      }).toList(),
-
-                      onChanged: isSaving
-                          ? null
-                          : (value) {
-                              if (value == null) {
-                                return;
-                              }
-
-                              setState(() {
-                                selectedUserType = value;
-                              });
-                            },
-                    ),
-                  ),
-                ),
 
                 const SizedBox(height: 30),
 

@@ -33,7 +33,6 @@
   "password_mismatch": "كلمتا المرور غير متطابقتين",
   "password_min_length": "كلمة المرور يجب أن تكون 6 أحرف على الأقل",
   "register_success": "تم إنشاء الحساب بنجاح",
-  "choose_visit_type": "يمكنك الآن اختيار نوع الزيارة",
   "onboarding": {
     "discover_title": "اكتشف مكة",
     "discover_description": "تعرّف على المعالم والأماكن في مكة المكرمة بطريقة سهلة وسريعة.",
@@ -45,15 +44,6 @@
   "heritage_masjid_subtitle": "من قلب مكة",
   "heritage_hiraa_subtitle": "من ذاكرة المكان",
   "heritage_noor_subtitle": "معلم من معالم مكة",
-  "visitor_type_title": "كيف ترغب باستكشاف مكة؟",
-  "visitor_type_subtitle": "اختر نوع زيارتك لتجربة أفضل",
-  "visitor_umrah": "معتمر",
-  "visitor_umrah_description": "أستكشف مكة للعمرة",
-  "visitor_hajj": "حاج",
-  "visitor_hajj_description": "أستكشف مكة للحج",
-  "visitor_tourist": "زائر / سائح",
-  "visitor_tourist_description": "أستكشف معالم مكة",
-  "visitor_type_required": "فضلاً اختر نوع الزيارة أولاً",
   "user_not_found": "تعذر تحديد المستخدم الحالي",
   "masjid_haram": "المسجد الحرام",
   "masjid_haram_subtitle": "معلم مكة الأبرز",
@@ -148,7 +138,6 @@
   "cancel": "إلغاء",
   "my_account": "حسابي",
   "account_information": "معلومات الحساب",
-  "visit_type": "نوع الزيارة",
   "settings": "الإعدادات",
   "notifications": "الإشعارات",
   "notifications_description": "السماح باستقبال الإشعارات",
@@ -165,7 +154,6 @@
   "ok": "حسنًا",
   "default_user_name": "مستخدم مكة تُرى",
   "no_email": "لا يوجد بريد إلكتروني",
-  "user_type_not_specified": "غير محدد",
   "app_footer_short": "استكشف مكة بطريقة مختلفة",
   "adhkar": "الأذكار",
   "selected_adhkar": "أذكار مختارة",
@@ -189,6 +177,5 @@
   "salawat_count": "10 مرات",
   "language_arabic": "العربية",
   "language_english": "الإنجليزية",
-  "favorites_empty": "لا توجد أماكن في المفضلة",
-"favorites_empty_description": "أضف المعالم التي تهمك إلى المفضلة لتجدها هنا بسهولة"
+  "account_ready": "تم إنشاء الحساب بنجاح، يمكنك الآن تسجيل الدخول والبدء في استكشاف مكة."
 }

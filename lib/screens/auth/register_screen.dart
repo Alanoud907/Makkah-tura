@@ -467,7 +467,7 @@ class _RegistrationSuccessScreen extends StatelessWidget {
                 const SizedBox(height: 12),
 
                 Text(
-                  'choose_visit_type'.tr(),
+                  'account_ready'.tr(),
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 15,

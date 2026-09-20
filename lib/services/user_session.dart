@@ -2,7 +2,6 @@ class UserSession {
   static int? userId;
   static String userName = '';
   static String userEmail = '';
-  static String userType = 'غير محدد';
 
   static bool get isLoggedIn {
     return userId != null;
@@ -12,15 +11,13 @@ class UserSession {
     required int id,
     required String name,
     required String email,
-    required String userType,
   }) {
     userId = id;
     userName = name;
     userEmail = email;
-    UserSession.userType = userType;
   }
 
-  static void updateUser({String? name, String? email, String? userType}) {
+  static void updateUser({String? name, String? email}) {
     if (name != null) {
       userName = name;
     }
@@ -28,16 +25,11 @@ class UserSession {
     if (email != null) {
       userEmail = email;
     }
-
-    if (userType != null) {
-      UserSession.userType = userType;
-    }
   }
 
   static void clear() {
     userId = null;
     userName = '';
     userEmail = '';
-    userType = 'غير محدد';
   }
 }
