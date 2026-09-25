@@ -1,16 +1,25 @@
+// ============================================================================
+// الملف: adhkar_screen.dart
+// الوظيفة: عرض قسم الأذكار والمحتوى المساند.
+// الأقسام/المسؤوليات الرئيسية:
+// - قائمة الأذكار
+// - التصميم ثنائي اللغة
+// ============================================================================
 import 'dart:ui' as ui;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/app_theme.dart';
+
 class AdhkarScreen extends StatelessWidget {
   const AdhkarScreen({super.key});
 
-  static const green = Color(0xFF287D5A);
-  static const gold = Color(0xFFD8B45A);
-  static const background = Color(0xFFF7F5EF);
-  static const dark = Color(0xFF24221F);
-  static const gray = Color(0xFF77716A);
+  static const green = AppColors.green;
+  static const gold = AppColors.gold;
+  static const background = AppColors.background;
+  static const dark = AppColors.text;
+  static const gray = AppColors.textSecondary;
 
   static const List<Map<String, String>> adhkar = [
     {
@@ -142,7 +151,7 @@ class AdhkarScreen extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFE8E3D8)),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -1,7 +1,17 @@
+// ============================================================================
+// الملف: onboarding_screen.dart
+// الوظيفة: الشاشات التعريفية الأولى قبل الدخول.
+// الأقسام/المسؤوليات الرئيسية:
+// - بيانات صفحات التعريف
+// - PageView والتنقل
+// - الانتقال إلى تسجيل الدخول
+// ============================================================================
 import 'dart:ui' as ui;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+
+import '../../core/app_theme.dart';
 
 import '../auth/login_screen.dart';
 
@@ -70,7 +80,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return Directionality(
       textDirection: isArabic ? ui.TextDirection.rtl : ui.TextDirection.ltr,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8F7F2),
+        backgroundColor: AppColors.background,
         body: SafeArea(
           child: Column(
             children: [
@@ -89,7 +99,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     child: Text(
                       'skip'.tr(),
                       style: const TextStyle(
-                        color: Color(0xFF287D5A),
+                        color: AppColors.green,
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
                       ),
@@ -125,13 +135,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             width: 250,
                             height: 250,
                             decoration: BoxDecoration(
-                              color: const Color(0xFF287D5A),
+                              color: AppColors.green,
                               borderRadius: BorderRadius.circular(80),
                             ),
                             child: Icon(
                               page.icon,
                               size: 110,
-                              color: const Color(0xFFD8B45A),
+                              color: AppColors.gold,
                             ),
                           ),
 
@@ -146,7 +156,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             style: const TextStyle(
                               fontSize: 30,
                               fontWeight: FontWeight.bold,
-                              color: Color(0xFF287D5A),
+                              color: AppColors.green,
                             ),
                           ),
 
@@ -161,7 +171,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             style: const TextStyle(
                               fontSize: 17,
                               height: 1.7,
-                              color: Color(0xFF555555),
+                              color: AppColors.textSecondary,
                             ),
                           ),
                         ],
@@ -185,9 +195,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     width: isActive ? 25 : 8,
                     height: 8,
                     decoration: BoxDecoration(
-                      color: isActive
-                          ? const Color(0xFFD8B45A)
-                          : const Color(0xFFD0D0D0),
+                      color: isActive ? AppColors.gold : AppColors.border,
                       borderRadius: BorderRadius.circular(10),
                     ),
                   );
@@ -207,7 +215,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   child: ElevatedButton(
                     onPressed: _nextPage,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF287D5A),
+                      backgroundColor: AppColors.green,
                       foregroundColor: Colors.white,
                       elevation: 0,
                       shape: RoundedRectangleBorder(

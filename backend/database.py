@@ -1,8 +1,18 @@
+# ============================================================================
+# الملف: database.py
+# الوظيفة: إنشاء اتصال MySQL باستخدام متغيرات البيئة.
+# الأقسام/المسؤوليات الرئيسية:
+# - تحميل .env
+# - قراءة بيانات الاتصال
+# - إرجاع mysql.connector connection
+# ============================================================================
+
 import os
+from pathlib import Path
 import mysql.connector
 from dotenv import load_dotenv
 
-load_dotenv()
+load_dotenv(Path(__file__).resolve().parent / ".env")
 
 
 def get_db_connection():

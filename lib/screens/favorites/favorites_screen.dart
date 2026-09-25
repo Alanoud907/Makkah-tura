@@ -1,10 +1,22 @@
+// ============================================================================
+// الملف: favorites_screen.dart
+// الوظيفة: عرض المعالم المحفوظة في مفضلة المستخدم.
+// الأقسام/المسؤوليات الرئيسية:
+// - تحميل المفضلة من قاعدة البيانات حسب المستخدم المسجل
+// - عرض اسم المعلم ووصف مختصر وصورته
+// - إزالة المعلم من المفضلة
+// - فتح تفاصيل المعلم وإعادة مزامنة الحالة عند الرجوع
+// ============================================================================
 import 'dart:ui' as ui;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/app_theme.dart';
+import '../../models/place_model.dart';
+import '../../services/auth_service.dart';
+import '../../services/places_service.dart';
 import '../place/place_details_screen.dart';
-import '../../services/favorites_service.dart';
 
 class FavoritesScreen extends StatefulWidget {
   const FavoritesScreen({super.key});
@@ -14,56 +26,57 @@ class FavoritesScreen extends StatefulWidget {
 }
 
 class _FavoritesScreenState extends State<FavoritesScreen> {
-  final List<Map<String, dynamic>> places = const [
-    {
-      'name': 'غار حراء',
-      'description': 'غار حراء من المعالم التاريخية المرتبطة بالسيرة النبوية، ويقع في جبل النور بمدينة مكة المكرمة.',
-      'image': 'assets/images/places/ghaar_hiraa.png',
-      'category': 'تاريخية',
-    },
-    {
-      'name': 'المسجد الحرام',
-      'description': 'المسجد الحرام هو أعظم المساجد وأقدس الأماكن في الإسلام، ويقع في قلب مكة المكرمة.',
-      'image': 'assets/images/places/masjid_haram.png',
-      'category': 'دينية',
-    },
-    {
-      'name': 'جبل النور',
-      'description':
-          'جبل النور من المعالم المعروفة في مكة المكرمة، ويقع فيه غار حراء.',
-      'image': 'assets/images/places/jabal_alnoor.png',
-      'category': 'تاريخية',
-    },
-    {
-      'name': 'جبل ثور',
-      'description':
-          'جبل ثور من المعالم التاريخية في مكة المكرمة، ويضم غار ثور.',
-      'image': 'assets/images/places/jabal_thawr.png',
-      'category': 'تاريخية',
-    },
-  ];
-
   bool get isArabic => context.locale.languageCode == 'ar';
 
   ui.TextDirection get textDirection =>
       isArabic ? ui.TextDirection.rtl : ui.TextDirection.ltr;
 
-  String placeName(String name) {
-    switch (name) {
-      case 'غار حراء':
-        return 'ghaar_hiraa'.tr();
+  List<Place> places = [];
+  bool isLoading = true;
+  String? errorMessage;
 
-      case 'المسجد الحرام':
-        return 'masjid_haram'.tr();
+  @override
+  void initState() {
+    super.initState();
+    loadPlaces();
+  }
 
-      case 'جبل النور':
-        return 'jabal_alnoor'.tr();
+  Future<void> loadPlaces() async {
+    final userId = UserSession.userId;
 
-      case 'جبل ثور':
-        return 'jabal_thawr'.tr();
+    if (mounted) {
+      setState(() {
+        isLoading = true;
+        errorMessage = null;
+      });
+    }
 
-      default:
-        return name;
+    if (userId == null) {
+      if (!mounted) return;
+      setState(() {
+        isLoading = false;
+        errorMessage = 'login_required_for_favorite'.tr();
+      });
+      return;
+    }
+
+    try {
+      final loadedPlaces = await PlacesService.getPlaces();
+      await FavoritesService.loadForUser(userId);
+
+      if (!mounted) return;
+
+      setState(() {
+        places = loadedPlaces;
+        isLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+
+      setState(() {
+        isLoading = false;
+        errorMessage = 'places_load_error'.tr();
+      });
     }
   }
 
@@ -71,61 +84,61 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     switch (category) {
       case 'دينية':
         return 'category_religious'.tr();
-
       case 'تاريخية':
         return 'category_historical'.tr();
-
       case 'طبيعية':
         return 'category_natural'.tr();
-
+      case 'تراثية':
+        return 'category_heritage'.tr();
       default:
         return category;
     }
   }
 
-  List<Map<String, dynamic>> get favoritePlaces {
-    final favoriteNames = FavoritesService.favoritePlaces;
-
-    return places
-        .where((place) => favoriteNames.contains(place['name']))
-        .toList();
+  List<Place> get favoritePlaces {
+    final favoriteIds = FavoritesService.favoritePlaceIds.toSet();
+    return places.where((place) => favoriteIds.contains(place.id)).toList();
   }
 
-  Future<void> openPlaceDetails(Map<String, dynamic> place) async {
+  Future<void> openPlaceDetails(Place place) async {
     await Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (context) => PlaceDetailsScreen(
-          placeName: place['name'],
-          description: place['description'],
-          image: place['image'],
-          category: place['category'],
-        ),
-      ),
+      MaterialPageRoute(builder: (context) => PlaceDetailsScreen(place: place)),
     );
 
     if (mounted) {
-      setState(() {});
+      await loadPlaces();
     }
   }
 
-  void removeFavorite(String placeNameValue) {
-    setState(() {
-      FavoritesService.removeFavorite(placeNameValue);
-    });
+  Future<void> removeFavorite(Place place) async {
+    final userId = UserSession.userId;
+    if (userId == null) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Directionality(
-          textDirection: textDirection,
-          child: Text(
-            'favorite_removed'.tr(),
+    try {
+      await FavoritesService.removeFavorite(userId: userId, placeId: place.id);
+
+      if (!mounted) return;
+      setState(() {});
+
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Directionality(
             textDirection: textDirection,
-            textAlign: isArabic ? TextAlign.right : TextAlign.left,
+            child: Text(
+              'favorite_removed'.tr(),
+              textDirection: textDirection,
+              textAlign: isArabic ? TextAlign.right : TextAlign.left,
+            ),
           ),
         ),
-      ),
-    );
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('favorite_update_error'.tr())));
+    }
   }
 
   @override
@@ -135,51 +148,111 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     return Directionality(
       textDirection: textDirection,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8F7F2),
-
+        backgroundColor: AppColors.background,
         appBar: AppBar(
-          backgroundColor: const Color(0xFFF8F7F2),
+          backgroundColor: AppColors.background,
           elevation: 0,
           centerTitle: true,
-
           leading: IconButton(
-            onPressed: () {
-              Navigator.pop(context);
-            },
+            onPressed: () => Navigator.pop(context),
             icon: Icon(
               isArabic
-                  ? Icons.arrow_back_ios_new_rounded
-                  : Icons.arrow_forward_ios_rounded,
-              color: const Color(0xFF287D5A),
+                  ? Icons.arrow_forward_ios_rounded
+                  : Icons.arrow_back_ios_new_rounded,
+              color: AppColors.green,
             ),
           ),
-
           title: Text(
             'favorites'.tr(),
             textDirection: textDirection,
             textAlign: TextAlign.center,
             style: const TextStyle(
-              color: Color(0xFF287D5A),
+              color: AppColors.green,
               fontSize: 21,
               fontWeight: FontWeight.bold,
             ),
           ),
         ),
-
         body: SafeArea(
-          child: favorites.isEmpty
+          child: isLoading
+              ? const Center(
+                  child: CircularProgressIndicator(color: AppColors.green),
+                )
+              : errorMessage != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          errorMessage!,
+                          textDirection: textDirection,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                            height: 1.6,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        OutlinedButton.icon(
+                          onPressed: loadPlaces,
+                          icon: const Icon(Icons.refresh_rounded),
+                          label: Text('retry'.tr()),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : favorites.isEmpty
               ? _buildEmptyState()
-              : ListView.builder(
-                  padding: const EdgeInsets.all(20),
-                  itemCount: favorites.length,
-                  itemBuilder: (context, index) {
-                    final place = favorites[index];
-
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 14),
-                      child: _buildFavoriteCard(place),
-                    );
-                  },
+              : RefreshIndicator(
+                  color: AppColors.green,
+                  onRefresh: loadPlaces,
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: AppColors.goldSoft,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Row(
+                          textDirection: textDirection,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(
+                              Icons.bookmark_added_outlined,
+                              color: AppColors.green,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'favorites_saved_note'.tr(),
+                                textDirection: textDirection,
+                                textAlign: isArabic
+                                    ? TextAlign.right
+                                    : TextAlign.left,
+                                style: const TextStyle(
+                                  color: AppColors.textSecondary,
+                                  height: 1.55,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      ...favorites.map(
+                        (place) => Padding(
+                          padding: const EdgeInsets.only(bottom: 14),
+                          child: _buildFavoriteCard(place),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
         ),
       ),
@@ -197,37 +270,33 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
               width: 90,
               height: 90,
               decoration: BoxDecoration(
-                color: const Color(0xFFF7F0DC),
+                color: AppColors.goldSoft,
                 borderRadius: BorderRadius.circular(28),
               ),
               child: const Icon(
                 Icons.favorite_border_rounded,
-                color: Color(0xFF287D5A),
+                color: AppColors.green,
                 size: 48,
               ),
             ),
-
             const SizedBox(height: 20),
-
             Text(
               'favorites_empty'.tr(),
               textDirection: textDirection,
               textAlign: TextAlign.center,
               style: const TextStyle(
-                color: Color(0xFF333333),
+                color: AppColors.text,
                 fontSize: 19,
                 fontWeight: FontWeight.bold,
               ),
             ),
-
             const SizedBox(height: 8),
-
             Text(
               'favorites_empty_description'.tr(),
               textDirection: textDirection,
               textAlign: TextAlign.center,
               style: const TextStyle(
-                color: Color(0xFF888888),
+                color: AppColors.textSecondary,
                 fontSize: 14,
                 height: 1.6,
               ),
@@ -238,99 +307,112 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     );
   }
 
-  Widget _buildFavoriteCard(Map<String, dynamic> place) {
+  Widget _buildFavoriteCard(Place place) {
     return InkWell(
-      onTap: () {
-        openPlaceDetails(place);
-      },
+      onTap: () => openPlaceDetails(place),
       borderRadius: BorderRadius.circular(20),
-
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(20),
         ),
-
         child: Row(
           textDirection: textDirection,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(16),
-
-              child: Image.asset(
-                place['image'],
-                width: 85,
-                height: 85,
-                fit: BoxFit.cover,
-              ),
+              child: place.image.trim().isEmpty
+                  ? Container(
+                      width: 85,
+                      height: 85,
+                      color: AppColors.goldSoft,
+                      alignment: Alignment.center,
+                      child: const Icon(
+                        Icons.location_city_outlined,
+                        color: AppColors.green,
+                      ),
+                    )
+                  : Image.asset(
+                      place.image,
+                      width: 85,
+                      height: 85,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => Container(
+                        width: 85,
+                        height: 85,
+                        color: AppColors.goldSoft,
+                        alignment: Alignment.center,
+                        child: const Icon(
+                          Icons.image_not_supported_outlined,
+                          color: AppColors.green,
+                        ),
+                      ),
+                    ),
             ),
-
             const SizedBox(width: 12),
-
             Expanded(
               child: Column(
                 crossAxisAlignment: isArabic
                     ? CrossAxisAlignment.end
                     : CrossAxisAlignment.start,
-
                 children: [
                   Text(
-                    placeName(place['name']),
+                    place.localizedName(isArabic),
                     textDirection: textDirection,
                     textAlign: isArabic ? TextAlign.right : TextAlign.left,
                     style: const TextStyle(
-                      color: Color(0xFF333333),
+                      color: AppColors.text,
                       fontSize: 17,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-
-                  const SizedBox(height: 7),
-
+                  const SizedBox(height: 6),
                   Align(
                     alignment: isArabic
                         ? Alignment.centerRight
                         : Alignment.centerLeft,
-
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 9,
-                        vertical: 4,
+                        vertical: 5,
                       ),
-
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF7F0DC),
-                        borderRadius: BorderRadius.circular(9),
+                        color: AppColors.goldSoft,
+                        borderRadius: BorderRadius.circular(20),
                       ),
-
                       child: Text(
-                        categoryName(place['category']),
+                        categoryName(place.category),
                         textDirection: textDirection,
-                        textAlign: isArabic ? TextAlign.right : TextAlign.left,
                         style: const TextStyle(
-                          color: Color(0xFF287D5A),
+                          color: AppColors.green,
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                     ),
                   ),
+                  const SizedBox(height: 7),
+                  Text(
+                    place.localizedDescription(isArabic),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textDirection: textDirection,
+                    textAlign: isArabic ? TextAlign.right : TextAlign.left,
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 12.5,
+                      height: 1.45,
+                    ),
+                  ),
                 ],
               ),
             ),
-
-            const SizedBox(width: 8),
-
             IconButton(
-              onPressed: () {
-                removeFavorite(place['name']);
-              },
-
-              icon: const Icon(
-                Icons.favorite_rounded,
-                color: Color(0xFF287D5A),
-              ),
+              onPressed: () => removeFavorite(place),
+              tooltip: 'favorite_removed'.tr(),
+              icon: const Icon(Icons.favorite_rounded, color: AppColors.green),
             ),
           ],
         ),

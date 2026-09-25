@@ -1,7 +1,19 @@
+// ============================================================================
+// الملف: map_screen.dart
+// الوظيفة: عرض خريطة OpenStreetMap ومواقع المعالم وموقع المستخدم.
+// الأقسام/المسؤوليات الرئيسية:
+// - صلاحيات الموقع
+// - Markers
+// - المسافة/التمركز
+// - فتح تفاصيل المعلم
+// ============================================================================
 import 'dart:ui' as ui;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+
+import '../../core/app_theme.dart';
+
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
@@ -270,10 +282,10 @@ class _MapScreenState extends State<MapScreen> {
     return Directionality(
       textDirection: textDirection,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8F7F2),
+        backgroundColor: AppColors.background,
 
         appBar: AppBar(
-          backgroundColor: const Color(0xFFF8F7F2),
+          backgroundColor: AppColors.background,
           elevation: 0,
           centerTitle: true,
 
@@ -281,7 +293,7 @@ class _MapScreenState extends State<MapScreen> {
             'map'.tr(),
             textDirection: textDirection,
             style: const TextStyle(
-              color: Color(0xFF287D5A),
+              color: AppColors.green,
               fontSize: 22,
               fontWeight: FontWeight.bold,
             ),
@@ -297,9 +309,9 @@ class _MapScreenState extends State<MapScreen> {
             },
             icon: Icon(
               isArabic
-                  ? Icons.arrow_back_ios_new_rounded
-                  : Icons.arrow_forward_ios_rounded,
-              color: const Color(0xFF287D5A),
+                  ? Icons.arrow_forward_ios_rounded
+                  : Icons.arrow_back_ios_new_rounded,
+              color: AppColors.green,
             ),
           ),
         ),
@@ -354,7 +366,7 @@ class _MapScreenState extends State<MapScreen> {
                           child: const Icon(
                             Icons.location_on_rounded,
                             size: 45,
-                            color: Color(0xFF287D5A),
+                            color: AppColors.green,
                           ),
                         ),
                       );
@@ -381,7 +393,7 @@ class _MapScreenState extends State<MapScreen> {
 
                           child: const Icon(
                             Icons.my_location_rounded,
-                            color: Color(0xFFD8B45A),
+                            color: AppColors.gold,
                             size: 32,
                           ),
                         ),
@@ -398,7 +410,7 @@ class _MapScreenState extends State<MapScreen> {
                 left: 0,
                 right: 0,
                 child: Center(
-                  child: CircularProgressIndicator(color: Color(0xFF287D5A)),
+                  child: CircularProgressIndicator(color: AppColors.green),
                 ),
               ),
 
@@ -422,7 +434,7 @@ class _MapScreenState extends State<MapScreen> {
 
                     prefixIcon: const Icon(
                       Icons.search_rounded,
-                      color: Color(0xFF287D5A),
+                      color: AppColors.green,
                     ),
 
                     filled: true,
@@ -486,10 +498,10 @@ class _MapScreenState extends State<MapScreen> {
                               return Container(
                                 width: 70,
                                 height: 70,
-                                color: const Color(0xFFF0F0F0),
+                                color: AppColors.surfaceSoft,
                                 child: const Icon(
                                   Icons.image_not_supported_outlined,
-                                  color: Color(0xFF999999),
+                                  color: AppColors.textMuted,
                                 ),
                               );
                             },
@@ -526,7 +538,7 @@ class _MapScreenState extends State<MapScreen> {
                                     ? TextAlign.right
                                     : TextAlign.left,
                                 style: const TextStyle(
-                                  color: Color(0xFF287D5A),
+                                  color: AppColors.green,
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -562,7 +574,7 @@ class _MapScreenState extends State<MapScreen> {
                                       ? TextAlign.right
                                       : TextAlign.left,
                                   style: const TextStyle(
-                                    color: Color(0xFF777777),
+                                    color: AppColors.textSecondary,
                                     fontSize: 12,
                                   ),
                                 ),
@@ -579,7 +591,7 @@ class _MapScreenState extends State<MapScreen> {
                                       ? TextAlign.right
                                       : TextAlign.left,
                                   style: const TextStyle(
-                                    color: Color(0xFF287D5A),
+                                    color: AppColors.green,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
@@ -611,7 +623,7 @@ class _MapScreenState extends State<MapScreen> {
               child: FloatingActionButton(
                 heroTag: 'mapLocationButton',
 
-                backgroundColor: const Color(0xFF287D5A),
+                backgroundColor: AppColors.green,
 
                 foregroundColor: Colors.white,
 

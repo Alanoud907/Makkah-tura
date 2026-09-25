@@ -1,7 +1,17 @@
+// ============================================================================
+// الملف: main.dart
+// الوظيفة: نقطة تشغيل تطبيق Flutter وتهيئة الترجمة والثيم والشاشة الأولى.
+// الأقسام/المسؤوليات الرئيسية:
+// - تهيئة EasyLocalization
+// - إنشاء MaterialApp
+// - ربط الثيم وشاشة Splash
+// ============================================================================
 import 'dart:ui' as ui;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+
+import 'core/app_theme.dart';
 
 import 'screens/splash/splash_screen.dart';
 
@@ -30,8 +40,7 @@ class MakkahTuraApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'مكة تُرى',
-
-      theme: ThemeData(useMaterial3: true, fontFamily: 'Arial'),
+      theme: AppTheme.light,
 
       localizationsDelegates: context.localizationDelegates,
       supportedLocales: context.supportedLocales,

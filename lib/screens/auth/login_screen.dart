@@ -1,16 +1,29 @@
+// ============================================================================
+// الملف: login_screen.dart
+// الوظيفة: واجهة تسجيل الدخول وربطها بالمصادقة والجلسة.
+// الأقسام/المسؤوليات الرئيسية:
+// - التحقق من الحقول
+// - AuthService.login
+// - حفظ UserSession
+// - التنقل للتسجيل/الاستعادة/الرئيسية
+// ============================================================================
 import 'dart:ui' as ui;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/app_theme.dart';
+
 import '../../services/auth_service.dart';
-import '../../services/user_session.dart';
 
 import 'register_screen.dart';
+import 'password_recovery_screen.dart';
 import '../home/home_screen.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  final String? initialMessage;
+
+  const LoginScreen({super.key, this.initialMessage});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -53,6 +66,19 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  @override
+  void initState() {
+    super.initState();
+
+    if (widget.initialMessage != null &&
+        widget.initialMessage!.trim().isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _showMessage(widget.initialMessage!);
+      });
+    }
+  }
+
   Future<void> _login() async {
     final email = _emailController.text.trim();
     final password = _passwordController.text.trim();
@@ -75,6 +101,8 @@ class _LoginScreenState extends State<LoginScreen> {
         id: int.parse(user['id'].toString()),
         name: user['name']?.toString() ?? '',
         email: user['email']?.toString() ?? '',
+        role: user['role']?.toString() ?? 'user',
+        token: result['token']?.toString() ?? '',
       );
 
       if (!mounted) return;
@@ -116,7 +144,7 @@ class _LoginScreenState extends State<LoginScreen> {
     return Directionality(
       textDirection: _textDirection,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8F7F2),
+        backgroundColor: AppColors.background,
         body: SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 25),
@@ -133,12 +161,12 @@ class _LoginScreenState extends State<LoginScreen> {
                     width: 95,
                     height: 95,
                     decoration: BoxDecoration(
-                      color: const Color(0xFF287D5A),
+                      color: AppColors.green,
                       borderRadius: BorderRadius.circular(30),
                     ),
                     child: const Icon(
                       Icons.location_on_rounded,
-                      color: Color(0xFFD8B45A),
+                      color: AppColors.gold,
                       size: 55,
                     ),
                   ),
@@ -155,7 +183,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   style: const TextStyle(
                     fontSize: 27,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF287D5A),
+                    color: AppColors.green,
                   ),
                 ),
 
@@ -166,7 +194,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 15,
-                    color: Color(0xFF777777),
+                    color: AppColors.textSecondary,
                   ),
                 ),
 
@@ -181,7 +209,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF333333),
+                    color: AppColors.text,
                   ),
                 ),
 
@@ -193,10 +221,10 @@ class _LoginScreenState extends State<LoginScreen> {
                   textDirection: ui.TextDirection.ltr,
                   decoration: InputDecoration(
                     hintText: 'email'.tr(),
-                    hintStyle: const TextStyle(color: Color(0xFFAAAAAA)),
+                    hintStyle: const TextStyle(color: AppColors.textMuted),
                     prefixIcon: const Icon(
                       Icons.email_outlined,
-                      color: Color(0xFF287D5A),
+                      color: AppColors.green,
                     ),
                     filled: true,
                     fillColor: Colors.white,
@@ -207,7 +235,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(15),
                       borderSide: const BorderSide(
-                        color: Color(0xFF287D5A),
+                        color: AppColors.green,
                         width: 1.5,
                       ),
                     ),
@@ -225,7 +253,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF333333),
+                    color: AppColors.text,
                   ),
                 ),
 
@@ -237,10 +265,10 @@ class _LoginScreenState extends State<LoginScreen> {
                   textDirection: ui.TextDirection.ltr,
                   decoration: InputDecoration(
                     hintText: 'password'.tr(),
-                    hintStyle: const TextStyle(color: Color(0xFFAAAAAA)),
+                    hintStyle: const TextStyle(color: AppColors.textMuted),
                     prefixIcon: const Icon(
                       Icons.lock_outline_rounded,
-                      color: Color(0xFF287D5A),
+                      color: AppColors.green,
                     ),
                     suffixIcon: IconButton(
                       onPressed: () {
@@ -252,7 +280,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         _obscurePassword
                             ? Icons.visibility_off_outlined
                             : Icons.visibility_outlined,
-                        color: const Color(0xFF777777),
+                        color: AppColors.textSecondary,
                       ),
                     ),
                     filled: true,
@@ -264,7 +292,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(15),
                       borderSide: const BorderSide(
-                        color: Color(0xFF287D5A),
+                        color: AppColors.green,
                         width: 1.5,
                       ),
                     ),
@@ -280,12 +308,17 @@ class _LoginScreenState extends State<LoginScreen> {
                   alignment: AlignmentDirectional.centerStart,
                   child: TextButton(
                     onPressed: () {
-                      _showMessage('forgot_password_later'.tr());
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const ForgotPasswordScreen(),
+                        ),
+                      );
                     },
                     child: Text(
                       'forgot_password'.tr(),
                       style: const TextStyle(
-                        color: Color(0xFF287D5A),
+                        color: AppColors.green,
                         fontSize: 14,
                       ),
                     ),
@@ -302,9 +335,9 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: ElevatedButton(
                     onPressed: _isLoading ? null : _login,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF287D5A),
+                      backgroundColor: AppColors.green,
                       foregroundColor: Colors.white,
-                      disabledBackgroundColor: const Color(0xFF9BC4B2),
+                      disabledBackgroundColor: AppColors.greenDisabled,
                       elevation: 0,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
@@ -339,14 +372,14 @@ class _LoginScreenState extends State<LoginScreen> {
                   children: [
                     Text(
                       'no_account'.tr(),
-                      style: const TextStyle(color: Color(0xFF666666)),
+                      style: const TextStyle(color: AppColors.textSecondary),
                     ),
                     TextButton(
                       onPressed: _goToRegister,
                       child: Text(
                         'register'.tr(),
                         style: const TextStyle(
-                          color: Color(0xFF287D5A),
+                          color: AppColors.green,
                           fontWeight: FontWeight.bold,
                         ),
                       ),

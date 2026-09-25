@@ -1,5 +1,15 @@
+// ============================================================================
+// الملف: splash_screen.dart
+// الوظيفة: شاشة البداية وتحديد الانتقال الأول داخل التطبيق.
+// الأقسام/المسؤوليات الرئيسية:
+// - عرض الهوية
+// - الانتظار/الانتقال
+// - تغيير اللغة داخل Splash ثم الانتقال إلى Onboarding
+// ============================================================================
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+
+import '../../core/app_theme.dart';
 
 import '../onboarding/onboarding_screen.dart';
 
@@ -31,7 +41,7 @@ class _SplashScreenState extends State<SplashScreen> {
     final isArabic = context.locale.languageCode == 'ar';
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F7F2),
+      backgroundColor: AppColors.background,
       body: SafeArea(
         child: Stack(
           children: [
@@ -61,9 +71,7 @@ class _SplashScreenState extends State<SplashScreen> {
                             isArabic
                                 ? Icons.check_circle_rounded
                                 : Icons.language_rounded,
-                            color: isArabic
-                                ? const Color(0xFFD8B45A)
-                                : const Color(0xFF287D5A),
+                            color: isArabic ? AppColors.gold : AppColors.green,
                             size: 20,
                           ),
                           const SizedBox(width: 10),
@@ -83,9 +91,7 @@ class _SplashScreenState extends State<SplashScreen> {
                             !isArabic
                                 ? Icons.check_circle_rounded
                                 : Icons.language_rounded,
-                            color: !isArabic
-                                ? const Color(0xFFD8B45A)
-                                : const Color(0xFF287D5A),
+                            color: !isArabic ? AppColors.gold : AppColors.green,
                             size: 20,
                           ),
                           const SizedBox(width: 10),
@@ -105,7 +111,7 @@ class _SplashScreenState extends State<SplashScreen> {
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFE0DED6)),
+                      border: Border.all(color: AppColors.border),
                       boxShadow: [
                         BoxShadow(
                           color: Colors.black.withValues(alpha: 0.05),
@@ -120,13 +126,13 @@ class _SplashScreenState extends State<SplashScreen> {
                         const Icon(
                           Icons.language_rounded,
                           size: 18,
-                          color: Color(0xFF287D5A),
+                          color: AppColors.green,
                         ),
                         const SizedBox(width: 6),
                         Text(
                           isArabic ? 'العربية' : 'English',
                           style: const TextStyle(
-                            color: Color(0xFF287D5A),
+                            color: AppColors.green,
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                           ),
@@ -135,7 +141,7 @@ class _SplashScreenState extends State<SplashScreen> {
                         const Icon(
                           Icons.keyboard_arrow_down_rounded,
                           size: 18,
-                          color: Color(0xFF777777),
+                          color: AppColors.textSecondary,
                         ),
                       ],
                     ),
@@ -155,7 +161,7 @@ class _SplashScreenState extends State<SplashScreen> {
                     width: 150,
                     height: 150,
                     decoration: BoxDecoration(
-                      color: const Color(0xFF287D5A),
+                      color: AppColors.green,
                       borderRadius: BorderRadius.circular(40),
                       boxShadow: [
                         BoxShadow(
@@ -168,7 +174,7 @@ class _SplashScreenState extends State<SplashScreen> {
                     child: const Icon(
                       Icons.location_on,
                       size: 75,
-                      color: Color(0xFFD8B45A),
+                      color: AppColors.gold,
                     ),
                   ),
 
@@ -180,7 +186,7 @@ class _SplashScreenState extends State<SplashScreen> {
                     style: const TextStyle(
                       fontSize: 38,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF287D5A),
+                      color: AppColors.green,
                     ),
                   ),
 
@@ -191,7 +197,7 @@ class _SplashScreenState extends State<SplashScreen> {
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 17,
-                      color: Color(0xFF555555),
+                      color: AppColors.textSecondary,
                     ),
                   ),
 
@@ -206,7 +212,7 @@ class _SplashScreenState extends State<SplashScreen> {
                     child: ElevatedButton(
                       onPressed: _goToOnboarding,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF287D5A),
+                        backgroundColor: AppColors.green,
                         foregroundColor: Colors.white,
                         elevation: 0,
                         shape: RoundedRectangleBorder(

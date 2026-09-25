@@ -1,6 +1,15 @@
+// ============================================================================
+// الملف: api_config.dart
+// الوظيفة: تحديد عنوان Backend حسب منصة التشغيل.
+// الأقسام/المسؤوليات الرئيسية:
+// - Flutter Web/iOS/desktop
+// - Android Emulator
+// - إعداد عنوان API المركزي
+// ============================================================================
 import 'package:flutter/foundation.dart';
 
 class ApiConfig {
+  // عناوين Backend المحلية المستخدمة أثناء تشغيل المشروع على الجهاز والمحاكي.
   static String get baseUrl {
     // Flutter Web - Chrome
     if (kIsWeb) {

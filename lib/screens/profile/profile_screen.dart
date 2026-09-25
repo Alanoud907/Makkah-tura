@@ -1,15 +1,30 @@
+// ============================================================================
+// الملف: profile_screen.dart
+// الوظيفة: عرض حساب المستخدم والإعدادات والانتقال للمفضلة والتحرير.
+// الأقسام/المسؤوليات الرئيسية:
+// - بيانات UserSession
+// - تعديل الملف
+// - المفضلة
+// - تغيير اللغة/تسجيل الخروج
+// ============================================================================
 import 'dart:ui' as ui;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/app_theme.dart';
+
 import 'edit_profile_screen.dart';
 import '../favorites/favorites_screen.dart';
+import '../admin/admin_dashboard_screen.dart';
+import 'my_ratings_screen.dart';
 import '../auth/login_screen.dart';
-import '../../services/user_session.dart';
+import '../../services/auth_service.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key});
+  final bool showBackButton;
+
+  const ProfileScreen({super.key, this.showBackButton = true});
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -49,6 +64,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (result != null && result is Map<String, String>) {
       final updatedName = result['name'] ?? userName;
       final updatedEmail = result['email'] ?? userEmail;
+      final messageKey = result['message_key'];
 
       setState(() {
         userName = updatedName;
@@ -56,6 +72,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
       });
 
       UserSession.updateUser(name: updatedName, email: updatedEmail);
+
+      if (messageKey != null && messageKey.isNotEmpty && mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Directionality(
+                textDirection: textDirection,
+                child: Text(
+                  messageKey.tr(),
+                  textAlign: isArabic ? TextAlign.right : TextAlign.left,
+                ),
+              ),
+            ),
+          );
+      }
     }
   }
 
@@ -71,7 +103,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               textDirection: textDirection,
               textAlign: isArabic ? TextAlign.right : TextAlign.left,
               style: const TextStyle(
-                color: Color(0xFF287D5A),
+                color: AppColors.green,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -123,12 +155,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFFE8F3EE) : const Color(0xFFF8F7F2),
+          color: isSelected ? AppColors.greenSoft : AppColors.background,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isSelected
-                ? const Color(0xFF287D5A)
-                : const Color(0xFFE5E0D6),
+            color: isSelected ? AppColors.green : AppColors.border,
           ),
         ),
         child: Row(
@@ -138,9 +168,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               isSelected
                   ? Icons.check_circle_rounded
                   : Icons.radio_button_unchecked_rounded,
-              color: isSelected
-                  ? const Color(0xFF287D5A)
-                  : const Color(0xFFAAAAAA),
+              color: isSelected ? AppColors.green : AppColors.textMuted,
               size: 22,
             ),
             const SizedBox(width: 10),
@@ -150,14 +178,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 textDirection: textDirection,
                 textAlign: isArabic ? TextAlign.right : TextAlign.left,
                 style: const TextStyle(
-                  color: Color(0xFF333333),
+                  color: AppColors.text,
                   fontSize: 15,
                   fontWeight: FontWeight.bold,
                 ),
               ),
             ),
             const SizedBox(width: 10),
-            Icon(icon, color: const Color(0xFF287D5A), size: 24),
+            Icon(icon, color: AppColors.green, size: 24),
           ],
         ),
       ),
@@ -192,7 +220,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: Text(
                   'cancel'.tr(),
                   textDirection: textDirection,
-                  style: const TextStyle(color: Color(0xFF777777)),
+                  style: const TextStyle(color: AppColors.textSecondary),
                 ),
               ),
               ElevatedButton(
@@ -210,7 +238,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   );
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF287D5A),
+                  backgroundColor: AppColors.green,
                   foregroundColor: Colors.white,
                 ),
                 child: Text('logout'.tr(), textDirection: textDirection),
@@ -247,7 +275,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: Text(
                   'ok'.tr(),
                   textDirection: textDirection,
-                  style: const TextStyle(color: Color(0xFF287D5A)),
+                  style: const TextStyle(color: AppColors.green),
                 ),
               ),
             ],
@@ -282,7 +310,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: Text(
                   'ok'.tr(),
                   textDirection: textDirection,
-                  style: const TextStyle(color: Color(0xFF287D5A)),
+                  style: const TextStyle(color: AppColors.green),
                 ),
               ),
             ],
@@ -299,6 +327,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  void openMyRatings() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const MyRatingsScreen()),
+    );
+  }
+
+  void openAdminDashboard() {
+    if (!UserSession.isAdmin) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const AdminDashboardScreen()),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final displayName = userName.isEmpty ? 'default_user_name'.tr() : userName;
@@ -308,17 +351,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Directionality(
       textDirection: textDirection,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8F7F2),
+        backgroundColor: AppColors.background,
 
         appBar: AppBar(
-          backgroundColor: const Color(0xFFF8F7F2),
+          automaticallyImplyLeading: widget.showBackButton,
+          backgroundColor: AppColors.background,
           elevation: 0,
           centerTitle: true,
           title: Text(
             'my_account'.tr(),
             textDirection: textDirection,
             style: const TextStyle(
-              color: Color(0xFF287D5A),
+              color: AppColors.green,
               fontSize: 22,
               fontWeight: FontWeight.bold,
             ),
@@ -343,12 +387,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         width: 85,
                         height: 85,
                         decoration: const BoxDecoration(
-                          color: Color(0xFFF7F0DC),
+                          color: AppColors.goldSoft,
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
                           Icons.person_outline_rounded,
-                          color: Color(0xFF287D5A),
+                          color: AppColors.green,
                           size: 48,
                         ),
                       ),
@@ -360,7 +404,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         textDirection: textDirection,
                         textAlign: TextAlign.center,
                         style: const TextStyle(
-                          color: Color(0xFF333333),
+                          color: AppColors.text,
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
                         ),
@@ -373,7 +417,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         textDirection: ui.TextDirection.ltr,
                         textAlign: TextAlign.center,
                         style: const TextStyle(
-                          color: Color(0xFF888888),
+                          color: AppColors.textSecondary,
                           fontSize: 13,
                         ),
                       ),
@@ -392,8 +436,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             textDirection: textDirection,
                           ),
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFF287D5A),
-                            side: const BorderSide(color: Color(0xFF287D5A)),
+                            foregroundColor: AppColors.green,
+                            side: const BorderSide(color: AppColors.green),
                             padding: const EdgeInsets.symmetric(vertical: 13),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(15),
@@ -450,7 +494,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     children: [
                       Switch(
                         value: notificationsEnabled,
-                        activeThumbColor: const Color(0xFF287D5A),
+                        activeThumbColor: AppColors.green,
                         onChanged: (value) {
                           setState(() {
                             notificationsEnabled = value;
@@ -473,7 +517,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   ? TextAlign.right
                                   : TextAlign.left,
                               style: const TextStyle(
-                                color: Color(0xFF333333),
+                                color: AppColors.text,
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -488,7 +532,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   ? TextAlign.right
                                   : TextAlign.left,
                               style: const TextStyle(
-                                color: Color(0xFF888888),
+                                color: AppColors.textSecondary,
                                 fontSize: 12,
                               ),
                             ),
@@ -521,6 +565,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   subtitle: 'favorites_description'.tr(),
                   onTap: openFavorites,
                 ),
+
+                const SizedBox(height: 10),
+
+                _buildActionCard(
+                  icon: Icons.star_outline_rounded,
+                  title: 'my_ratings'.tr(),
+                  subtitle: 'my_ratings_description'.tr(),
+                  onTap: openMyRatings,
+                ),
+
+                if (UserSession.isAdmin) ...[
+                  const SizedBox(height: 10),
+                  _buildActionCard(
+                    icon: Icons.admin_panel_settings_outlined,
+                    title: 'admin_dashboard'.tr(),
+                    subtitle: 'admin_dashboard_description'.tr(),
+                    onTap: openAdminDashboard,
+                  ),
+                ],
 
                 const SizedBox(height: 10),
 
@@ -565,7 +628,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   'app_name'.tr(),
                   textDirection: textDirection,
                   style: const TextStyle(
-                    color: Color(0xFF287D5A),
+                    color: AppColors.green,
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
                   ),
@@ -577,7 +640,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   'app_footer_short'.tr(),
                   textDirection: textDirection,
                   style: const TextStyle(
-                    color: Color(0xFF999999),
+                    color: AppColors.textMuted,
                     fontSize: 12,
                   ),
                 ),
@@ -598,7 +661,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         title,
         textDirection: textDirection,
         style: const TextStyle(
-          color: Color(0xFF287D5A),
+          color: AppColors.green,
           fontSize: 20,
           fontWeight: FontWeight.bold,
         ),
@@ -611,10 +674,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
       width: 50,
       height: 50,
       decoration: BoxDecoration(
-        color: const Color(0xFFF7F0DC),
+        color: AppColors.goldSoft,
         borderRadius: BorderRadius.circular(15),
       ),
-      child: Icon(icon, color: const Color(0xFF287D5A), size: 27),
+      child: Icon(icon, color: AppColors.green, size: 27),
     );
   }
 
@@ -649,7 +712,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   textDirection: textDirection,
                   textAlign: isArabic ? TextAlign.right : TextAlign.left,
                   style: const TextStyle(
-                    color: Color(0xFF888888),
+                    color: AppColors.textSecondary,
                     fontSize: 12,
                   ),
                 ),
@@ -665,7 +728,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ? TextAlign.left
                       : (isArabic ? TextAlign.right : TextAlign.left),
                   style: const TextStyle(
-                    color: Color(0xFF333333),
+                    color: AppColors.text,
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
                   ),
@@ -701,7 +764,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               isArabic
                   ? Icons.arrow_back_ios_rounded
                   : Icons.arrow_forward_ios_rounded,
-              color: const Color(0xFF287D5A),
+              color: AppColors.green,
               size: 16,
             ),
 
@@ -718,7 +781,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     textDirection: textDirection,
                     textAlign: isArabic ? TextAlign.right : TextAlign.left,
                     style: const TextStyle(
-                      color: Color(0xFF333333),
+                      color: AppColors.text,
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
                     ),
@@ -731,7 +794,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     textDirection: textDirection,
                     textAlign: isArabic ? TextAlign.right : TextAlign.left,
                     style: const TextStyle(
-                      color: Color(0xFF888888),
+                      color: AppColors.textSecondary,
                       fontSize: 12,
                     ),
                   ),

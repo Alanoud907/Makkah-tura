@@ -1,7 +1,17 @@
+// ============================================================================
+// الملف: register_screen.dart
+// الوظيفة: واجهة إنشاء حساب جديد.
+// الأقسام/المسؤوليات الرئيسية:
+// - التحقق من المدخلات
+// - AuthService.register
+// - رسالة النجاح والعودة للدخول
+// ============================================================================
 import 'dart:ui' as ui;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+
+import '../../core/app_theme.dart';
 
 import '../../services/auth_service.dart';
 
@@ -125,7 +135,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return Directionality(
       textDirection: _textDirection,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8F7F2),
+        backgroundColor: AppColors.background,
         body: SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 25),
@@ -149,7 +159,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       _isArabic
                           ? Icons.arrow_forward_rounded
                           : Icons.arrow_back_rounded,
-                      color: const Color(0xFF287D5A),
+                      color: AppColors.green,
                     ),
                   ),
                 ),
@@ -164,12 +174,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     width: 85,
                     height: 85,
                     decoration: BoxDecoration(
-                      color: const Color(0xFF287D5A),
+                      color: AppColors.green,
                       borderRadius: BorderRadius.circular(28),
                     ),
                     child: const Icon(
                       Icons.location_on_rounded,
-                      color: Color(0xFFD8B45A),
+                      color: AppColors.gold,
                       size: 50,
                     ),
                   ),
@@ -186,7 +196,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   style: const TextStyle(
                     fontSize: 28,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF287D5A),
+                    color: AppColors.green,
                   ),
                 ),
 
@@ -197,7 +207,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 15,
-                    color: Color(0xFF777777),
+                    color: AppColors.textSecondary,
                   ),
                 ),
 
@@ -269,7 +279,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         _obscurePassword
                             ? Icons.visibility_off_outlined
                             : Icons.visibility_outlined,
-                        color: const Color(0xFF777777),
+                        color: AppColors.textSecondary,
                       ),
                     ),
                   ),
@@ -305,7 +315,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         _obscureConfirmPassword
                             ? Icons.visibility_off_outlined
                             : Icons.visibility_outlined,
-                        color: const Color(0xFF777777),
+                        color: AppColors.textSecondary,
                       ),
                     ),
                   ),
@@ -321,10 +331,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   child: ElevatedButton(
                     onPressed: _isLoading ? null : _register,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF287D5A),
+                      backgroundColor: AppColors.green,
                       foregroundColor: Colors.white,
-                      disabledBackgroundColor: const Color(0xFF287D5A)
-                          .withValues(alpha: 0.6),
+                      disabledBackgroundColor: AppColors.green.withValues(
+                        alpha: 0.6,
+                      ),
                       elevation: 0,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
@@ -361,7 +372,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   children: [
                     Text(
                       'already_have_account'.tr(),
-                      style: const TextStyle(color: Color(0xFF666666)),
+                      style: const TextStyle(color: AppColors.textSecondary),
                     ),
                     TextButton(
                       onPressed: _isLoading
@@ -372,7 +383,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       child: Text(
                         'login'.tr(),
                         style: const TextStyle(
-                          color: Color(0xFF287D5A),
+                          color: AppColors.green,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -396,7 +407,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       style: const TextStyle(
         fontSize: 15,
         fontWeight: FontWeight.w600,
-        color: Color(0xFF333333),
+        color: AppColors.text,
       ),
     );
   }
@@ -408,8 +419,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: const TextStyle(color: Color(0xFFAAAAAA)),
-      prefixIcon: Icon(icon, color: const Color(0xFF287D5A)),
+      hintStyle: const TextStyle(color: AppColors.textMuted),
+      prefixIcon: Icon(icon, color: AppColors.green),
       suffixIcon: suffixIcon,
       filled: true,
       fillColor: Colors.white,
@@ -419,7 +430,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(15),
-        borderSide: const BorderSide(color: Color(0xFF287D5A), width: 1.5),
+        borderSide: const BorderSide(color: AppColors.green, width: 1.5),
       ),
     );
   }
@@ -439,7 +450,7 @@ class _RegistrationSuccessScreen extends StatelessWidget {
     return Directionality(
       textDirection: isArabic ? ui.TextDirection.rtl : ui.TextDirection.ltr,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8F7F2),
+        backgroundColor: AppColors.background,
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(30),
@@ -448,7 +459,7 @@ class _RegistrationSuccessScreen extends StatelessWidget {
               children: [
                 const Icon(
                   Icons.check_circle_outline_rounded,
-                  color: Color(0xFF287D5A),
+                  color: AppColors.green,
                   size: 80,
                 ),
 
@@ -460,7 +471,7 @@ class _RegistrationSuccessScreen extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF287D5A),
+                    color: AppColors.green,
                   ),
                 ),
 
@@ -471,7 +482,7 @@ class _RegistrationSuccessScreen extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 15,
-                    color: Color(0xFF777777),
+                    color: AppColors.textSecondary,
                   ),
                 ),
 

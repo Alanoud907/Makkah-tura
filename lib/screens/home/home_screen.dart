@@ -1,13 +1,29 @@
+// ============================================================================
+// الملف: home_screen.dart
+// الوظيفة: الصفحة الرئيسية ومداخل أقسام التطبيق.
+// الأقسام/المسؤوليات الرئيسية:
+// - Header وHero
+// - استكشاف المعالم
+// - التجارب
+// - الكاميرا والخريطة والتراث
+// - Bottom Navigation
+// ============================================================================
 import 'dart:ui' as ui;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/app_theme.dart';
+import '../../core/app_widgets.dart';
+
 import '../camera/camera_screen.dart';
 import '../map/map_screen.dart';
 import '../place/places_screen.dart';
+import '../place/place_details_screen.dart';
 import '../profile/profile_screen.dart';
 import '../adhkar/adhkar_screen.dart';
+import '../heritage/heritage_screen.dart';
+import '../../services/places_service.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -17,11 +33,11 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  static const green = Color(0xFF287D5A);
-  static const gold = Color(0xFFD8B45A);
-  static const background = Color(0xFFF7F5EF);
-  static const dark = Color(0xFF24221F);
-  static const gray = Color(0xFF77716A);
+  static const green = AppColors.green;
+  static const gold = AppColors.gold;
+  static const background = AppColors.background;
+  static const dark = AppColors.text;
+  static const gray = AppColors.textSecondary;
 
   bool get isArabic => context.locale.languageCode == 'ar';
 
@@ -33,7 +49,9 @@ class _HomeScreenState extends State<HomeScreen> {
   final ScrollController _placesController = ScrollController();
 
   void _movePlaces(double amount) {
-    if (!_placesController.hasClients) return;
+    if (!_placesController.hasClients) {
+      return;
+    }
 
     final position = _placesController.position;
 
@@ -49,29 +67,33 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  late final List<Widget> _pages = [
+  List<Widget> get _pages => [
     PlacesScreen(onBack: () => _goTo(1)),
     _home,
+    const ProfileScreen(showBackButton: false),
     MapScreen(onBack: () => _goTo(1)),
   ];
-
   final List<_PlaceItem> _places = const [
     _PlaceItem(
+      1,
       'masjid_haram',
       'masjid_haram_subtitle',
       'assets/images/places/masjid_haram.png',
     ),
     _PlaceItem(
+      2,
       'ghaar_hiraa',
       'ghaar_hiraa_subtitle',
       'assets/images/places/ghaar_hiraa.png',
     ),
     _PlaceItem(
+      3,
       'jabal_alnoor',
       'jabal_alnoor_subtitle',
       'assets/images/places/jabal_alnoor.png',
     ),
     _PlaceItem(
+      4,
       'jabal_thawr',
       'jabal_thawr_subtitle',
       'assets/images/places/jabal_thawr.png',
@@ -83,16 +105,44 @@ class _HomeScreenState extends State<HomeScreen> {
       title: 'culture_history',
       subtitle: 'culture_history_subtitle',
       icon: Icons.account_balance_outlined,
+      image: 'assets/images/home/home_2.png',
     ),
     _ExperienceItem(
       title: 'makkah_cuisine',
       subtitle: 'makkah_cuisine_subtitle',
       icon: Icons.restaurant_outlined,
+      image: 'assets/images/home/home_3.png',
     ),
   ];
 
   void _goTo(int index) {
-    setState(() => _index = index);
+    if (_index == index) {
+      return;
+    }
+
+    setState(() {
+      _index = index;
+    });
+  }
+
+  // بطاقات المعالم في الرئيسية تفتح المعلم نفسه مباشرة بدل فتح قائمة المعالم.
+  Future<void> _openPlaceDetails(_PlaceItem item) async {
+    try {
+      final places = await PlacesService.getPlaces();
+      final place = places.firstWhere((place) => place.id == item.id);
+
+      if (!mounted) return;
+
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => PlaceDetailsScreen(place: place)),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('places_load_error'.tr())));
+    }
   }
 
   Widget get _home => SafeArea(
@@ -100,15 +150,37 @@ class _HomeScreenState extends State<HomeScreen> {
     child: CustomScrollView(
       physics: const BouncingScrollPhysics(),
       slivers: [
-        SliverToBoxAdapter(child: _header),
-        SliverToBoxAdapter(child: _hero),
-        SliverToBoxAdapter(child: _sectionTitle),
-        SliverToBoxAdapter(child: _placesList),
-        SliverToBoxAdapter(child: _experiencesSection),
-        SliverToBoxAdapter(child: _cameraCard),
-        SliverToBoxAdapter(child: _mapCard),
-        SliverToBoxAdapter(child: _heritageSection),
-        SliverToBoxAdapter(child: _footerText),
+        SliverToBoxAdapter(child: _header.appEnter()),
+        SliverToBoxAdapter(
+          child: _hero.appEnter(delay: const Duration(milliseconds: 60)),
+        ),
+        SliverToBoxAdapter(
+          child: _sectionTitle.appEnter(
+            delay: const Duration(milliseconds: 100),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: _placesList.appEnter(delay: const Duration(milliseconds: 140)),
+        ),
+        SliverToBoxAdapter(
+          child: _experiencesSection.appEnter(
+            delay: const Duration(milliseconds: 180),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: _cameraCard.appEnter(delay: const Duration(milliseconds: 220)),
+        ),
+        SliverToBoxAdapter(
+          child: _mapCard.appEnter(delay: const Duration(milliseconds: 260)),
+        ),
+        SliverToBoxAdapter(
+          child: _heritageSection.appEnter(
+            delay: const Duration(milliseconds: 300),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: _footerText.appEnter(delay: const Duration(milliseconds: 340)),
+        ),
         const SliverToBoxAdapter(child: SizedBox(height: 35)),
       ],
     ),
@@ -124,25 +196,24 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               Text(
                 'app_name'.tr(),
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 25,
                   fontWeight: FontWeight.w700,
                   color: dark,
                 ),
               ),
-              Text(
+              const Text(
                 'MAKKAH TURA',
                 textDirection: ui.TextDirection.ltr,
                 style: TextStyle(
                   fontSize: 9,
                   letterSpacing: 2,
-                  color: Color(0xFF93897B),
+                  color: AppColors.textMuted,
                 ),
               ),
             ],
           ),
         ),
-
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -180,10 +251,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                Image.asset(
-                  'assets/images/places/masjid_haram.png',
-                  fit: BoxFit.cover,
-                ),
+                Image.asset('assets/images/home/home_1.png', fit: BoxFit.cover),
                 DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
@@ -191,7 +259,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       end: Alignment.bottomCenter,
                       colors: [
                         Colors.transparent,
-                        Colors.black.withValues(alpha: .72),
+                        Colors.black.withValues(alpha: 0.72),
                       ],
                     ),
                   ),
@@ -207,7 +275,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(height: 12),
                       Text(
                         'hero_title'.tr(),
-                        style: TextStyle(
+                        style: const TextStyle(
                           color: Colors.white,
                           fontSize: 29,
                           height: 1.15,
@@ -217,7 +285,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(height: 9),
                       Text(
                         'hero_description'.tr(),
-                        style: TextStyle(
+                        style: const TextStyle(
                           color: Colors.white70,
                           fontSize: 13,
                           height: 1.5,
@@ -237,22 +305,22 @@ class _HomeScreenState extends State<HomeScreen> {
   );
 
   Widget get _sectionTitle => Padding(
-    padding: EdgeInsets.fromLTRB(20, 28, 20, 0),
+    padding: const EdgeInsets.fromLTRB(20, 28, 20, 0),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           'discover_makkah'.tr(),
-          style: TextStyle(
+          style: const TextStyle(
             color: dark,
             fontSize: 27,
             fontWeight: FontWeight.w700,
           ),
         ),
-        SizedBox(height: 5),
+        const SizedBox(height: 5),
         Text(
           'discover_makkah_subtitle'.tr(),
-          style: TextStyle(color: gray, fontSize: 13),
+          style: const TextStyle(color: gray, fontSize: 13),
         ),
       ],
     ),
@@ -270,7 +338,7 @@ class _HomeScreenState extends State<HomeScreen> {
           physics: const BouncingScrollPhysics(),
           itemCount: _places.length,
           itemBuilder: (_, index) {
-            return _placeCard(_places[index]);
+            return _placeCard(_places[index], index);
           },
         ),
         Positioned(
@@ -293,60 +361,66 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   );
 
-  Widget _placeCard(_PlaceItem place) {
-    return GestureDetector(
-      onTap: () => _goTo(0),
-      child: Container(
+  Widget _placeCard(_PlaceItem place, int index) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 12),
+      child: SizedBox(
         width: 175,
-        margin: const EdgeInsets.only(left: 12),
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(22)),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Image.asset(place.image, fit: BoxFit.cover),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.transparent,
-                    Colors.black.withValues(alpha: .8),
-                  ],
+        child: AppCard(
+          onTap: () => _openPlaceDetails(place),
+          padding: EdgeInsets.zero,
+          elevated: true,
+          borderRadius: BorderRadius.circular(22),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Image.asset(place.image, fit: BoxFit.cover),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.transparent,
+                        Colors.black.withValues(alpha: 0.8),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            Positioned(
-              right: 15,
-              bottom: 15,
-              left: 15,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    place.subtitle.tr(),
-                    style: const TextStyle(
-                      color: Color(0xFFE5CE96),
-                      fontSize: 10,
-                    ),
+                Positioned(
+                  right: 15,
+                  bottom: 15,
+                  left: 15,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        place.subtitle.tr(),
+                        style: const TextStyle(
+                          color: AppColors.gold,
+                          fontSize: 10,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        place.title.tr(),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    place.title.tr(),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
-    );
+    ).appEnter(delay: Duration(milliseconds: index * 45));
   }
 
   Widget get _experiencesSection => Padding(
@@ -356,7 +430,7 @@ class _HomeScreenState extends State<HomeScreen> {
       children: [
         Text(
           'home_experiences'.tr(),
-          style: TextStyle(
+          style: const TextStyle(
             color: dark,
             fontSize: 27,
             fontWeight: FontWeight.w700,
@@ -365,7 +439,7 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 5),
         Text(
           'home_experiences_subtitle'.tr(),
-          style: TextStyle(color: gray, fontSize: 13),
+          style: const TextStyle(color: gray, fontSize: 13),
         ),
         const SizedBox(height: 16),
         GridView.builder(
@@ -376,7 +450,7 @@ class _HomeScreenState extends State<HomeScreen> {
             crossAxisCount: 2,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
-            childAspectRatio: 1.20,
+            childAspectRatio: 0.84,
           ),
           itemBuilder: (_, index) {
             return _experienceCard(_experiences[index]);
@@ -387,49 +461,76 @@ class _HomeScreenState extends State<HomeScreen> {
   );
 
   Widget _experienceCard(_ExperienceItem experience) {
-    return GestureDetector(
-      onTap: () {},
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(21),
-          border: Border.all(color: const Color(0xFFE7E0D5)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return AppCard(
+      padding: EdgeInsets.zero,
+      elevated: true,
+      borderRadius: BorderRadius.circular(21),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(21),
+        child: Stack(
+          fit: StackFit.expand,
           children: [
-            Container(
-              width: 43,
-              height: 43,
+            Image.asset(experience.image, fit: BoxFit.cover),
+            DecoratedBox(
               decoration: BoxDecoration(
-                color: gold.withValues(alpha: .18),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Icon(experience.icon, color: green, size: 23),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              experience.title.tr(),
-              style: const TextStyle(
-                color: dark,
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.transparent,
+                    Colors.black.withValues(alpha: 0.78),
+                  ],
+                ),
               ),
             ),
-            const SizedBox(height: 3),
-            Text(
-              experience.subtitle.tr(),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: gray, fontSize: 10, height: 1.4),
-            ),
-            const SizedBox(height: 8),
-
-            const Align(
-              alignment: AlignmentDirectional.bottomEnd,
-              child: Icon(Icons.arrow_back_rounded, color: green, size: 18),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Container(
+                    width: 43,
+                    height: 43,
+                    decoration: BoxDecoration(
+                      color: gold.withValues(alpha: 0.95),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(experience.icon, color: dark, size: 23),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    experience.title.tr(),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    experience.subtitle.tr(),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 10,
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: AlignmentDirectional.bottomEnd,
+                    child: Icon(
+                      isArabic
+                          ? Icons.arrow_back_rounded
+                          : Icons.arrow_forward_rounded,
+                      color: Colors.white,
+                      size: 18,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -455,15 +556,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget get _mapCard => Padding(
     padding: const EdgeInsets.symmetric(horizontal: 20),
-    child: GestureDetector(
-      onTap: () => _goTo(2),
-      child: Container(
-        height: 150,
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: const Color(0xFFEAE5D9),
-          borderRadius: BorderRadius.circular(23),
-        ),
+    child: AppCard(
+      onTap: () => _goTo(3),
+      padding: const EdgeInsets.all(20),
+      elevated: true,
+      borderRadius: BorderRadius.circular(23),
+      backgroundColor: AppColors.border,
+      child: SizedBox(
+        height: 110,
         child: Stack(
           children: [
             Positioned(
@@ -472,7 +572,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Icon(
                 Icons.map_outlined,
                 size: 105,
-                color: green.withValues(alpha: .12),
+                color: green.withValues(alpha: 0.12),
               ),
             ),
             Column(
@@ -481,7 +581,7 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 Text(
                   'explore_on_map'.tr(),
-                  style: TextStyle(
+                  style: const TextStyle(
                     color: dark,
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
@@ -490,7 +590,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 5),
                 Text(
                   'map_card_subtitle'.tr(),
-                  style: TextStyle(color: gray, fontSize: 12),
+                  style: const TextStyle(color: gray, fontSize: 12),
                 ),
                 const SizedBox(height: 13),
                 _greenButton('open_map'.tr()),
@@ -515,12 +615,16 @@ class _HomeScreenState extends State<HomeScreen> {
             fontWeight: FontWeight.w700,
           ),
         ),
+
         const SizedBox(height: 5),
+
         Text(
           'heritage_archive_subtitle'.tr(),
           style: TextStyle(color: gray, fontSize: 13),
         ),
+
         const SizedBox(height: 16),
+
         SizedBox(
           height: 190,
           child: ListView(
@@ -529,21 +633,39 @@ class _HomeScreenState extends State<HomeScreen> {
             physics: const BouncingScrollPhysics(),
             children: [
               _heritageCard(
-                image: 'assets/images/places/masjid_haram.png',
+                image: 'assets/images/home/home_1.png',
                 title: 'masjid_haram'.tr(),
                 subtitle: 'heritage_masjid_subtitle'.tr(),
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const HeritageScreen()),
+                  );
+                },
               ),
 
               _heritageCard(
-                image: 'assets/images/places/ghaar_hiraa.png',
-                title: 'ghaar_hiraa'.tr(),
-                subtitle: 'heritage_hiraa_subtitle'.tr(),
+                image: 'assets/images/home/home_2.png',
+                title: 'heritage_crafts'.tr(),
+                subtitle: 'heritage_crafts_subtitle'.tr(),
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const HeritageScreen()),
+                  );
+                },
               ),
 
               _heritageCard(
-                image: 'assets/images/places/jabal_alnoor.png',
-                title: 'jabal_alnoor'.tr(),
-                subtitle: 'heritage_noor_subtitle'.tr(),
+                image: 'assets/images/home/home_4.png',
+                title: 'heritage_memory'.tr(),
+                subtitle: 'heritage_memory_subtitle'.tr(),
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const HeritageScreen()),
+                  );
+                },
               ),
             ],
           ),
@@ -556,77 +678,80 @@ class _HomeScreenState extends State<HomeScreen> {
     required String image,
     required String title,
     required String subtitle,
+    required VoidCallback onTap,
   }) {
-    return Container(
-      width: 190,
-      margin: const EdgeInsets.only(left: 12),
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(22)),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Image.asset(image, fit: BoxFit.cover),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Colors.transparent,
-                  Colors.black.withValues(alpha: .78),
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 190,
+        margin: const EdgeInsets.only(left: 12),
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(22)),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.asset(image, fit: BoxFit.cover),
+
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.transparent,
+                    Colors.black.withValues(alpha: .78),
+                  ],
+                ),
+              ),
+            ),
+
+            Positioned(
+              right: 15,
+              left: 15,
+              bottom: 15,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    subtitle,
+                    style: const TextStyle(color: AppColors.gold, fontSize: 10),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ],
               ),
             ),
-          ),
-          Positioned(
-            right: 15,
-            left: 15,
-            bottom: 15,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  subtitle,
-                  style: const TextStyle(
-                    color: Color(0xFFE5CE96),
-                    fontSize: 10,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  title,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
   Widget get _footerText => Padding(
-    padding: EdgeInsets.fromLTRB(30, 35, 30, 0),
+    padding: const EdgeInsets.fromLTRB(30, 35, 30, 0),
     child: Column(
       children: [
         Text(
           'app_footer_title'.tr(),
           textAlign: TextAlign.center,
-          style: TextStyle(
+          style: const TextStyle(
             color: dark,
             fontSize: 21,
             fontWeight: FontWeight.w700,
           ),
         ),
-        SizedBox(height: 7),
+        const SizedBox(height: 7),
         Text(
           'app_footer_subtitle'.tr(),
           textAlign: TextAlign.center,
-          style: TextStyle(color: gray, fontSize: 12, height: 1.6),
+          style: const TextStyle(color: gray, fontSize: 12, height: 1.6),
         ),
       ],
     ),
@@ -645,7 +770,7 @@ class _HomeScreenState extends State<HomeScreen> {
           type: BottomNavigationBarType.fixed,
           backgroundColor: Colors.white,
           selectedItemColor: green,
-          unselectedItemColor: const Color(0xFF99938A),
+          unselectedItemColor: AppColors.textMuted,
           elevation: 8,
           items: [
             BottomNavigationBarItem(
@@ -659,6 +784,11 @@ class _HomeScreenState extends State<HomeScreen> {
               label: 'home'.tr(),
             ),
             BottomNavigationBarItem(
+              icon: const Icon(Icons.person_outline_rounded),
+              activeIcon: const Icon(Icons.person_rounded),
+              label: 'my_account'.tr(),
+            ),
+            BottomNavigationBarItem(
               icon: const Icon(Icons.map_outlined),
               activeIcon: const Icon(Icons.map_rounded),
               label: 'map'.tr(),
@@ -670,18 +800,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   static Widget _iconButton(IconData icon, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFE6E0D6)),
-        ),
-        child: Icon(icon, color: green, size: 22),
-      ),
+    return AppIconButton(
+      icon: icon,
+      onPressed: onTap,
+      backgroundColor: Colors.white,
+      foregroundColor: green,
     );
   }
 
@@ -703,7 +826,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  static Widget _lightButton(String text, VoidCallback onTap) {
+  Widget _lightButton(String text, VoidCallback onTap) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -724,14 +847,18 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             const SizedBox(width: 7),
-            const Icon(Icons.arrow_back_rounded, color: green, size: 17),
+            Icon(
+              isArabic ? Icons.arrow_back_rounded : Icons.arrow_forward_rounded,
+              color: green,
+              size: 17,
+            ),
           ],
         ),
       ),
     );
   }
 
-  static Widget _greenButton(String text) {
+  Widget _greenButton(String text) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
       decoration: BoxDecoration(
@@ -750,7 +877,11 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           const SizedBox(width: 5),
-          const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 15),
+          Icon(
+            isArabic ? Icons.arrow_back_rounded : Icons.arrow_forward_rounded,
+            color: Colors.white,
+            size: 15,
+          ),
         ],
       ),
     );
@@ -760,102 +891,92 @@ class _HomeScreenState extends State<HomeScreen> {
     required IconData icon,
     required VoidCallback onTap,
   }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 38,
-        height: 38,
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: .94),
-          shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: .12),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        child: Icon(icon, color: green, size: 24),
-      ),
+    return AppIconButton(
+      icon: icon,
+      onPressed: onTap,
+      backgroundColor: Colors.white.withValues(alpha: 0.94),
+      foregroundColor: green,
     );
   }
 
-  static Widget _actionCard({
+  Widget _actionCard({
     required Color color,
     required IconData icon,
     required String title,
     required String subtitle,
     required VoidCallback onTap,
   }) {
-    return GestureDetector(
+    return AppCard(
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(23),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 55,
-              height: 55,
-              decoration: BoxDecoration(
-                color: gold,
-                borderRadius: BorderRadius.circular(17),
-              ),
-              child: Icon(icon, color: dark, size: 27),
+      padding: const EdgeInsets.all(18),
+      elevated: true,
+      backgroundColor: color,
+      borderRadius: BorderRadius.circular(23),
+      child: Row(
+        children: [
+          Container(
+            width: 55,
+            height: 55,
+            decoration: BoxDecoration(
+              color: gold,
+              borderRadius: BorderRadius.circular(17),
             ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                    ),
+            child: Icon(icon, color: dark, size: 27),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 11,
-                      height: 1.4,
-                    ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 11,
+                    height: 1.4,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-            const Icon(Icons.arrow_back_rounded, color: Colors.white),
-          ],
-        ),
+          ),
+          Icon(
+            isArabic ? Icons.arrow_back_rounded : Icons.arrow_forward_rounded,
+            color: Colors.white,
+          ),
+        ],
       ),
     );
   }
 }
 
 class _PlaceItem {
+  final int id;
   final String title;
   final String subtitle;
   final String image;
 
-  const _PlaceItem(this.title, this.subtitle, this.image);
+  const _PlaceItem(this.id, this.title, this.subtitle, this.image);
 }
 
 class _ExperienceItem {
   final String title;
   final String subtitle;
   final IconData icon;
+  final String image;
 
   const _ExperienceItem({
     required this.title,
     required this.subtitle,
     required this.icon,
+    required this.image,
   });
 }
