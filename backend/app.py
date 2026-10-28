@@ -70,16 +70,10 @@ register_content_routes(app, get_db_connection)
 # Gemini AI
 # =========================================================
 
-api_key = os.getenv("GEMINI_API_KEY")
+api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
 
-if not api_key:
-    raise ValueError(
-        "GEMINI_API_KEY is missing from .env"
-    )
-
-client = genai.Client(
-    api_key=api_key
-)
+# Gemini is optional at startup; recognition reports 503 when unconfigured.
+client = genai.Client(api_key=api_key) if api_key else None
 
 
 # =========================================================
@@ -2791,7 +2785,7 @@ def register_recognition(app,connect,get_client):
         except (UnidentifiedImageError,OSError,ValueError,KeyError,Image.DecompressionBombError) as e:
             return jsonify(success=False,error='صورة أو موقع غير صالح / Invalid image or photo location'),400
         client=get_client()
-        if client is None:return jsonify(success=False,error='خدمة التعرف غير مهيأة؛ أضيفي GEMINI_API_KEY في الخادم / Recognition is not configured'),503
+        if client is None:return jsonify(success=False,error='خدمة التعرف غير متاحة مؤقتًا / Recognition service is temporarily unavailable'),503
         places=[];db_available=True;connection=cursor=None
         try:
             connection=connect();cursor=connection.cursor(dictionary=True)
