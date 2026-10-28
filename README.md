@@ -1,93 +1,157 @@
-# makkah_tura1
-A new Flutter project.
-
-
 # مكة تُرى | Makkah Tura
 
-تطبيق سياحي وتقني للتعريف بالمعالم في مكة المكرمة،
-ومساعدة المستخدم على استكشاف المعالم والتعرف عليها باستخدام الصور.
+تطبيق Flutter للتعريف بمعالم مكة، مع Flask API وMySQL ومزايا تعتمد على Gemini.
+الواجهة تتصل بالـBackend؛ لا تُوضع بيانات قاعدة البيانات أو مفاتيح الخدمات داخل Flutter.
 
-## التقنيات المستخدمة
+## المتطلبات
 
-- Flutter
-- Dart
-- Flask
-- Python
-- MySQL
-- Gemini AI
-- OpenStreetMap
-- flutter_map
+- Flutter مع Dart متوافق مع `sdk: ^3.13.3` في `pubspec.yaml`، والتبعيات في `pubspec.lock`.
+- Python **3.14.7** لمطابقة `backend/.python-version` وصورة Docker الحالية.
+- MySQL/MariaDB وقاعدة تطوير مستقلة ومستخدم محدود الصلاحيات.
+- مفتاح Gemini صالح ونموذج متاح للحساب. إعداد SMTP مطلوب لتجربة إرسال بريد الاستعادة.
+- XAMPP خيار لتشغيل MySQL محليًا؛ Apache ليس مطلوبًا لتشغيل Flask.
 
-## متطلبات التشغيل
+## قاعدة بيانات التطوير
 
-- Flutter SDK
-- Dart
-- Python
-- XAMPP
-- MySQL
-- Gemini API Key
+احصل من مسؤول الفريق على schema/migrations معتمدة ومنقحة وبيانات تجريبية، ثم جهّز قاعدة
+تطوير مستقلة. **إنشاء قاعدة فارغة وحده لا ينشئ الجداول المطلوبة.** لا تتوفر حاليًا حزمة
+schema/migrations مستقلة مكتملة ضمن المشروع؛ لذلك إعداد جهاز جديد يحتاج تسليمًا من الفريق.
+لا تستورد نسخ الإنتاج أو بيانات المستخدمين، ولا تغيّر قاعدة مشتركة أو قاعدة الجهاز الحالية
+أثناء التهيئة. ملفات SQL والنسخ الاحتياطية تبقى خارج Git. أوامر التشغيل أدناه لا تنشئ schema تلقائيًا.
 
-## تشغيل قاعدة البيانات
+## إعداد Backend محليًا
 
-1. تشغيل Apache و MySQL من XAMPP.
-2. إنشاء قاعدة بيانات باسم:
+من جذر المشروع:
 
-makkah_tura
+```sh
+cd backend
+python3.14 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.lock
+python -m pip check
+cp -n .env.example .env
+```
 
+على Windows استخدم Python بالإصدار المطابق وفعّل البيئة عبر `.venv\Scripts\Activate.ps1`.
+الأمر `cp -n` لا يستبدل `.env` الموجود؛ على Windows أنشئ نسختك فقط إذا لم تكن موجودة.
+`requirements.txt` يحدد التبعيات المباشرة، و`requirements.lock` يثبت التبعيات المباشرة والعابرة.
 
-## إعداد Backend
+حرّر **نسختك المحلية** `backend/.env` فقط، دون مشاركة قيمها أو تضمينها في Git.
+القالب `.env.example` يحتوي أسماء فقط؛ لا يمكن تشغيله بقيمه الفارغة كما هو.
 
-الدخول إلى مجلد:
+| المتغيرات | الإعداد |
+| --- | --- |
+| `GEMINI_API_KEY` | مطلوب عند إقلاع التطبيق، حتى لو لم تستخدم التعرف بعد؛ ضعه في Backend فقط |
+| `APP_SECRET_KEY` | مطلوب؛ قيمة عشوائية طويلة وخاصة لتوقيع رموز الدخول، مختلفة لكل بيئة؛ تغييرها يبطل الرموز السابقة |
+| `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | بيانات قاعدة التطوير المستقلة؛ لا تستخدم حساب إدارة قاعدة البيانات |
+| `DB_PORT` | منفذ القاعدة الفعلي؛ الافتراضي عند حذف السطر `3306` |
+| `APP_ENV` | استخدم `development` محليًا و`production` في السحابة |
+| `PORT` | منفذ API؛ الافتراضي عند حذف السطر `5000` |
+| `CORS_ALLOWED_ORIGINS` | نطاقات متصفح كاملة مفصولة بفواصل، دون مسار أو `/` نهائية؛ القيمة الفارغة تمنع جميع Origins |
+| `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL` | اختياريان؛ احذف السطر لاستخدام الافتراضي في الكود، وتحقق من توفر النموذج قبل الاعتماد عليه |
+| `AUTH_TOKEN_MAX_AGE_SECONDS` | اختياري؛ الافتراضي `604800` عند حذف السطر |
+| `RESET_CODE_EXPIRY_MINUTES`, `RESET_CODE_MAX_ATTEMPTS` | اختياريان؛ الافتراضيان `10` و`5` |
+| `MAKKAH_SCOPE_RADIUS_KM` | اختياري؛ الافتراضي `30`، ولا يثبت هوية المعلم |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_USE_SSL` | إعدادات مزود البريد؛ المنفذ الافتراضي `587` وSSL الافتراضي `false`؛ استعادة كلمة المرور تحتاج إعدادًا صالحًا |
 
-backend
+احذف الأسطر الاختيارية الفارغة من `.env` المحلي إذا لم تضبطها، خصوصًا القيم الرقمية
+مثل `PORT` و`DB_PORT` و`SMTP_PORT` ومهل المصادقة؛ وجود متغير فارغ لا يفعّل قيمته الافتراضية
+وقد يمنع الإقلاع. لا تحذف أسماء المتغيرات من قالب الفريق `.env.example`.
 
-إنشاء ملف:
+لتطوير الويب على المنفذ الثابت أدناه، يمكن ضبط CORS محليًا إلى:
 
-.env
+```dotenv
+APP_ENV=development
+PORT=5000
+CORS_ALLOWED_ORIGINS=http://localhost:8080,http://127.0.0.1:8080
+```
 
-اعتمادًا على:
+بعد اكتمال إعداداتك، ومن داخل `backend` مع تفعيل البيئة:
 
-.env.example
-
-ثم إضافة بيانات MySQL ومفتاح Gemini API الخاص بالجهاز.
-
-## تثبيت مكتبات Python
-
-من داخل مجلد backend:
-
-pip install -r requirements.txt
-
-## تشغيل Flask
-
+```sh
 python app.py
+```
 
-## تشغيل Flutter
+هذا تشغيل تطوير محلي. على نظام يدعم Gunicorn يمكن استخدام:
 
-من مجلد المشروع:
+```sh
+gunicorn --config gunicorn.conf.py app:app
+```
 
+- `GET /health`: قد يرجع 200 مع `database_ready=false`؛ ليس اختبار قبول كاملًا.
+- `GET /ready`: ينفذ `SELECT 1` ويعيد 200 أو 503؛ لا يفحص اكتمال الجداول أو Gemini أو SMTP.
+- جرّب هذه المسارات فقط بعد ضبط قاعدة التطوير المقصودة؛ فهي تحاول الاتصال بها.
+
+## إعداد Flutter وتشغيله
+
+في طرفية أخرى من جذر المشروع:
+
+```sh
 flutter pub get
+flutter devices
+flutter run --dart-define=API_BASE_URL=http://127.0.0.1:5000
+```
 
-ثم:
+لمحاكي Android استخدم عنوان المضيف `http://10.0.2.2:5000` بدل loopback.
+للجهاز الفعلي استخدم عنوان خادم التطوير المتاح من الجهاز؛ `127.0.0.1` يعني الجهاز نفسه.
+يمكن حفظ عنوان آخر من شاشة إعداد الاتصال؛ **العنوان المحفوظ يتقدم على `API_BASE_URL`**،
+لذلك صححه من الشاشة إذا استمر التطبيق في استخدام خادم قديم.
 
-flutter run
+لتشغيل الويب محليًا بمنفذ ثابت مطابق لـCORS:
 
-## ملاحظات
+```sh
+flutter run -d chrome --web-port=8080 --dart-define=API_BASE_URL=http://127.0.0.1:5000
+```
 
-- ملف `.env` لا يتم رفعه إلى GitHub.
-- كل جهاز يستخدم بيانات قاعدة البيانات ومفاتيح API الخاصة به.
-- قاعدة بيانات المستخدمين تبدأ فارغة عند إعداد المشروع على جهاز جديد.
+الصفحة المستضافة عبر HTTPS تحتاج API عبر HTTPS. `API_BASE_URL` عنوان عام وليس مكانًا للمفاتيح.
 
+## الفحوص
 
+من جذر المشروع بعد تهيئة Flutter:
 
-## Getting Started
-This project is a starting point for a Flutter application.
+```sh
+flutter analyze --no-pub
+flutter test --no-pub
+```
 
-A few resources to get you started if this is your first Flutter project:
+ولـBackend، بعد تفعيل بيئة Python المناسبة:
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+```sh
+python -B -m unittest discover -s backend/tests -q
+```
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+اختبارات Backend تستخدم بدائل للخدمات وSQLite في الذاكرة وتمنع الاتصال الحقيقي؛
+نجاحها لا يثبت توافق قاعدة سحابية أو نجاح Gemini أو SMTP. تشغيل `app.py` العادي يقرأ `.env`
+الحقيقي، فلا تستخدمه بدل الاختبارات المعزولة. الاختبارات لا تبرر إعادة تشغيل خدمات الفريق.
+
+## إعداد blitz.cloud لاحقًا
+
+هذه تعليمات إعداد فقط، وليست إعلانًا عن نشر ناجح:
+
+1. بعد الموافقة على الرفع والنشر، اسمح للمنصة بالوصول إلى المستودع الخاص المحدد فقط.
+2. اختر **Folder to build: `backend`** واستخدم `Dockerfile` داخل هذا المجلد، ليطابق سياق `COPY`.
+3. احتفظ بأمر الصورة `gunicorn --config gunicorn.conf.py app:app`؛ الخادم يقرأ `PORT`
+   الممرر من المنصة ويربطه بـ`0.0.0.0`. لا تثبت منفذ التطوير في إعداد الإنتاج.
+4. اضبط `APP_ENV=production` و`APP_SECRET_KEY` و`GEMINI_API_KEY` في إعدادات البيئة السرية.
+   لا ترفع `.env` ولا تنسخ أسرار جهاز المطور إلى المستودع أو الصورة.
+5. جهّز قاعدة MariaDB مستقلة، ثم اضبط `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`
+   من تفاصيل اتصالها الداخلية. الكود لا يقرأ `DATABASE_URL`؛ وجوده وحده غير كافٍ.
+6. اضبط `CORS_ALLOWED_ORIGINS` إلى نطاقات الواجهة المعتمدة فقط، دون wildcard.
+7. جهّز schema وبيانات staging منقحة ضمن إجراء منفصل معتمد؛ لا تنقل بيانات مستخدمين تلقائيًا.
+8. تحقق من `/ready` ومن المسارات والمصادقة والجداول وGemini والبريد بصورة مستقلة.
+   بعد توفر عنوان HTTPS للـAPI، مرره إلى Flutter عبر `API_BASE_URL` أو إعداد الاتصال.
+
+`backend/.dockerignore` و`Dockerfile` يسمحان بملفات تشغيل محددة فقط. ملفات إعداد Railway
+موجودة للتوافق مع الاختبارات الحالية، ولا تُعد إعدادًا تلقائيًا لـblitz.cloud.
+بناء Docker على Linux واختبار الخدمات السحابية مطلوبان قبل اعتماد النشر.
+
+المراجع الرسمية: [نشر مشروع GitHub وبناء مجلد فرعي](https://blitz.cloud/docs/deploy-from-github/)،
+[قواعد البيانات ومتغيرات اتصالها](https://blitz.cloud/docs/databases/).
+
+## مشاركة المشروع بأمان
+
+شارك المصدر والأصول والاختبارات وملفات قفل التبعيات وقوالب البيئة المعتمدة فقط.
+لا تشارك `.env` أو `.envrc` أو credentials أو SQL أو النسخ الاحتياطية أو مفاتيح التوقيع
+أو بيانات المستخدمين. `.gitignore` لا يزيل ملفًا متتبعًا سابقًا ولا يكتشف سرًا داخل الكود؛
+راجع قائمة الملفات ومحتواها وتاريخ Git قبل أي رفع. سياسة التعرف الحالية تعرض وصفًا غير متحقق،
+ولا تعتبر ثقة Gemini أو GPS وحدهما إثباتًا لهوية المكان.

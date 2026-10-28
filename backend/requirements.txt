@@ -1,7 +1,11 @@
-Flask
-flask-cors
-python-dotenv
-google-genai
-Pillow
-mysql-connector-python
-itsdangerous
+# Direct runtime dependencies; versions matched to the local passing suite.
+Flask==3.1.3
+flask-cors==6.0.5
+python-dotenv==1.2.3
+google-genai==2.24.0
+Pillow==12.3.0
+mysql-connector-python==26.7.0
+itsdangerous==2.2.0
+httpx==0.28.1
+Werkzeug==3.1.8
+gunicorn==26.2.0

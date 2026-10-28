@@ -186,6 +186,7 @@ class _HeritageScreenState extends State<HeritageScreen> {
             final selected = selectedCategory == null;
 
             return AppCard(
+              expandWidth: false,
               onTap: () {
                 setState(() {
                   selectedCategory = null;
@@ -211,6 +212,7 @@ class _HeritageScreenState extends State<HeritageScreen> {
           final selected = selectedCategory == category.id;
 
           return AppCard(
+              expandWidth: false,
             onTap: () {
               setState(() {
                 selectedCategory = category.id;

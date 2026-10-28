@@ -1,0 +1,10 @@
+**
+!Dockerfile
+!requirements.txt
+!requirements.lock
+!app.py
+!database.py
+!admin_content.py
+!review_content.py
+!production.py
+!gunicorn.conf.py

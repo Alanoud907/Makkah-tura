@@ -12,6 +12,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import 'core/app_theme.dart';
+import 'config/api_config.dart';
+import 'screens/connection_settings_screen.dart';
 
 import 'screens/splash/splash_screen.dart';
 
@@ -19,6 +21,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await EasyLocalization.ensureInitialized();
+  await ApiConfig.initialize();
 
   runApp(
     EasyLocalization(
@@ -32,12 +35,15 @@ Future<void> main() async {
   );
 }
 
+final appNavigatorKey = GlobalKey<NavigatorState>();
+
 class MakkahTuraApp extends StatelessWidget {
   const MakkahTuraApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: appNavigatorKey,
       debugShowCheckedModeBanner: false,
       title: 'مكة تُرى',
       theme: AppTheme.light,
@@ -51,7 +57,34 @@ class MakkahTuraApp extends StatelessWidget {
 
         return Directionality(
           textDirection: isArabic ? ui.TextDirection.rtl : ui.TextDirection.ltr,
-          child: child!,
+          child: Stack(
+            children: [
+              Positioned.fill(child: child!),
+              Positioned(
+                right: 12,
+                bottom: 82,
+                child: SafeArea(
+                  child: Material(
+                    color: Colors.white,
+                    elevation: 2,
+                    borderRadius: BorderRadius.circular(24),
+                    child: Semantics(
+                      label: isArabic ? 'إعداد الاتصال' : 'Connection settings',
+                      button: true,
+                      child: IconButton(
+                        icon: const Icon(Icons.settings_ethernet),
+                        onPressed: () => appNavigatorKey.currentState?.push(
+                          MaterialPageRoute(
+                            builder: (_) => const ConnectionSettingsScreen(),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         );
       },
 

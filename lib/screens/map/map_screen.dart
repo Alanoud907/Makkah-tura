@@ -15,10 +15,11 @@ import 'package:flutter/material.dart';
 import '../../core/app_theme.dart';
 
 import 'package:flutter_map/flutter_map.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../models/place_model.dart';
+import '../../models/place_presentation.dart';
+import '../../services/location_service.dart';
 import '../../services/places_service.dart';
 import '../place/place_details_screen.dart';
 
@@ -53,44 +54,10 @@ class _MapScreenState extends State<MapScreen> {
   ui.TextDirection get textDirection =>
       isArabic ? ui.TextDirection.rtl : ui.TextDirection.ltr;
 
-  // ترجمة أسماء المعالم القادمة من قاعدة البيانات
-  String placeName(String name) {
-    switch (name) {
-      case 'المسجد الحرام':
-        return 'masjid_haram'.tr();
-
-      case 'غار حراء':
-        return 'ghaar_hiraa'.tr();
-
-      case 'جبل النور':
-        return 'jabal_alnoor'.tr();
-
-      case 'جبل ثور':
-        return 'jabal_thawr'.tr();
-
-      default:
-        return name;
-    }
-  }
-
   // ترجمة تصنيف المعلم
   String categoryLabel(String category) {
-    switch (category) {
-      case 'الكل':
-        return 'category_all'.tr();
-
-      case 'دينية':
-        return 'category_religious'.tr();
-
-      case 'تاريخية':
-        return 'category_historical'.tr();
-
-      case 'طبيعية':
-        return 'category_natural'.tr();
-
-      default:
-        return category;
-    }
+    final key = placeCategoryTranslationKey(category);
+    return key == null ? category : key.tr();
   }
 
   @override
@@ -178,52 +145,27 @@ class _MapScreenState extends State<MapScreen> {
     });
 
     try {
-      // التأكد من تشغيل خدمة الموقع
-      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
-
-      if (!serviceEnabled) {
-        if (!mounted) return;
-
-        _showMessage('location_service_disabled'.tr());
-
-        return;
-      }
-
-      // معرفة حالة الصلاحية الحالية
-      LocationPermission permission = await Geolocator.checkPermission();
-
-      // طلب الصلاحية إذا لم تكن موجودة
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-
-        if (permission == LocationPermission.denied) {
-          if (!mounted) return;
-
-          _showMessage('location_permission_denied'.tr());
-
-          return;
-        }
-      }
-
-      // إذا تم رفض الصلاحية نهائيًا
-      if (permission == LocationPermission.deniedForever) {
-        if (!mounted) return;
-
-        _showMessage('location_permission_denied_forever'.tr());
-
-        await Geolocator.openAppSettings();
-
-        return;
-      }
-
-      // الحصول على الموقع الحالي
-      final Position position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-        ),
+      final result = await AppLocationService.shared.current(
+        retryDeniedPermission: true,
       );
+      if (!mounted) return;
+      if (!result.hasLocation) {
+        final messageKey = switch (result.status) {
+          AppLocationStatus.serviceDisabled => 'location_service_disabled',
+          AppLocationStatus.permissionDenied => 'location_permission_denied',
+          AppLocationStatus.permissionDeniedForever =>
+            'location_permission_denied_forever',
+          _ => 'current_location_error',
+        };
+        _showMessage(messageKey.tr());
+        if (result.status == AppLocationStatus.permissionDeniedForever) {
+          await AppLocationService.shared.openAppSettings();
+        }
+        return;
+      }
 
-      final LatLng location = LatLng(position.latitude, position.longitude);
+      final reading = result.reading!;
+      final LatLng location = LatLng(reading.latitude, reading.longitude);
 
       if (!mounted) return;
 
@@ -239,11 +181,11 @@ class _MapScreenState extends State<MapScreen> {
 
       _showMessage('current_location_error'.tr());
     } finally {
-      if (!mounted) return;
-
-      setState(() {
-        isLoadingLocation = false;
-      });
+      if (mounted) {
+        setState(() {
+          isLoadingLocation = false;
+        });
+      }
     }
   }
 
@@ -518,7 +460,7 @@ class _MapScreenState extends State<MapScreen> {
 
                             children: [
                               Text(
-                                placeName(place.name),
+                                place.localizedName(isArabic),
                                 textDirection: textDirection,
                                 textAlign: isArabic
                                     ? TextAlign.right

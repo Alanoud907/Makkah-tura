@@ -16,6 +16,7 @@ import '../../core/app_theme.dart';
 import '../../core/app_widgets.dart';
 
 import '../../models/place_model.dart';
+import '../../models/place_presentation.dart';
 import '../../services/places_service.dart';
 
 import 'place_details_screen.dart';
@@ -63,28 +64,8 @@ class _PlacesScreenState extends State<PlacesScreen> {
   // =========================================================
 
   String categoryLabel(String category) {
-    switch (category) {
-      case 'الكل':
-        return 'category_all'.tr();
-
-      case 'دينية':
-        return 'category_religious'.tr();
-
-      case 'تاريخية':
-        return 'category_historical'.tr();
-
-      case 'طبيعية':
-        return 'category_natural'.tr();
-
-      case 'تراثية':
-        return 'category_heritage'.tr();
-
-      case 'معمارية':
-        return 'category_architectural'.tr();
-
-      default:
-        return category;
-    }
+    final key = placeCategoryTranslationKey(category);
+    return key == null ? category : key.tr();
   }
 
   String placeName(Place place) {

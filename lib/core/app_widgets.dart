@@ -88,6 +88,7 @@ class AppCard extends StatefulWidget {
   final Color? backgroundColor;
   final BorderRadius borderRadius;
   final bool elevated;
+  final bool expandWidth;
 
   const AppCard({
     super.key,
@@ -97,6 +98,7 @@ class AppCard extends StatefulWidget {
     this.backgroundColor,
     this.borderRadius = const BorderRadius.all(Radius.circular(AppRadius.lg)),
     this.elevated = false,
+    this.expandWidth = true,
   });
 
   @override
@@ -125,7 +127,7 @@ class _AppCardState extends State<AppCard> {
     final card = AnimatedContainer(
       duration: const Duration(milliseconds: 180),
       curve: Curves.easeOutCubic,
-      width: double.infinity,
+      width: widget.expandWidth ? double.infinity : null,
       padding: widget.padding,
       decoration: BoxDecoration(
         color: widget.backgroundColor ?? AppColors.surface,

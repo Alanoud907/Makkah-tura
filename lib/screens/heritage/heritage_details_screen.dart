@@ -15,6 +15,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/app_theme.dart';
 import '../../core/app_widgets.dart';
 import '../../models/heritage_model.dart';
+import '../../services/reviewed_content_section.dart';
 
 class HeritageDetailsScreen extends StatelessWidget {
   final HeritageItem item;
@@ -102,6 +103,9 @@ class HeritageDetailsScreen extends StatelessWidget {
                 ),
               ],
 
+              const SizedBox(height: 20),
+              ReviewedContentSection(id: item.id, shops: true),
+
               if (item.sourceUrl.trim().isNotEmpty) ...[
                 const SizedBox(height: 20),
                 AppPrimaryButton(
@@ -140,19 +144,25 @@ class HeritageDetailsScreen extends StatelessWidget {
             ? CrossAxisAlignment.end
             : CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 76,
-            height: 76,
-            decoration: BoxDecoration(
-              color: AppColors.goldSoft,
-              borderRadius: BorderRadius.circular(22),
+          if (item.image.trim().isNotEmpty)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: item.image.startsWith('http')
+                  ? Image.network(
+                      item.image,
+                      height: 180,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => const Icon(Icons.broken_image),
+                    )
+                  : Image.asset(
+                      item.image,
+                      height: 180,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => const Icon(Icons.broken_image),
+                    ),
             ),
-            child: const Icon(
-              Icons.auto_awesome_rounded,
-              color: AppColors.green,
-              size: 38,
-            ),
-          ),
 
           const SizedBox(height: 16),
 

@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/app_theme.dart';
 import '../../core/app_widgets.dart';
+import '../../models/place_model.dart';
 
 import '../camera/camera_screen.dart';
 import '../map/map_screen.dart';
@@ -73,30 +74,30 @@ class _HomeScreenState extends State<HomeScreen> {
     const ProfileScreen(showBackButton: false),
     MapScreen(onBack: () => _goTo(1)),
   ];
-  final List<_PlaceItem> _places = const [
+  final List<_PlaceItem> _places = [
     _PlaceItem(
-      1,
-      'masjid_haram',
-      'masjid_haram_subtitle',
-      'assets/images/places/masjid_haram.png',
+      title: 'masjid_haram',
+      subtitle: 'masjid_haram_subtitle',
+      image: 'assets/images/places/masjid_haram.png',
+      identityAliases: featuredPlaceAliases['masjid_haram']!,
     ),
     _PlaceItem(
-      2,
-      'ghaar_hiraa',
-      'ghaar_hiraa_subtitle',
-      'assets/images/places/ghaar_hiraa.png',
+      title: 'ghaar_hiraa',
+      subtitle: 'ghaar_hiraa_subtitle',
+      image: 'assets/images/places/ghaar_hiraa.png',
+      identityAliases: featuredPlaceAliases['ghaar_hiraa']!,
     ),
     _PlaceItem(
-      3,
-      'jabal_alnoor',
-      'jabal_alnoor_subtitle',
-      'assets/images/places/jabal_alnoor.png',
+      title: 'jabal_alnoor',
+      subtitle: 'jabal_alnoor_subtitle',
+      image: 'assets/images/places/jabal_alnoor.png',
+      identityAliases: featuredPlaceAliases['jabal_alnoor']!,
     ),
     _PlaceItem(
-      4,
-      'jabal_thawr',
-      'jabal_thawr_subtitle',
-      'assets/images/places/jabal_thawr.png',
+      title: 'jabal_thawr',
+      subtitle: 'jabal_thawr_subtitle',
+      image: 'assets/images/places/jabal_thawr.png',
+      identityAliases: featuredPlaceAliases['jabal_thawr']!,
     ),
   ];
 
@@ -129,10 +130,15 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _openPlaceDetails(_PlaceItem item) async {
     try {
       final places = await PlacesService.getPlaces();
-      final place = places.firstWhere((place) => place.id == item.id);
+      final place = findFeaturedPlace(places, item.identityAliases);
 
       if (!mounted) return;
-
+      if (place == null) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text('no_results'.tr())));
+        return;
+      }
       await Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => PlaceDetailsScreen(place: place)),
@@ -959,12 +965,51 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class _PlaceItem {
-  final int id;
   final String title;
   final String subtitle;
   final String image;
+  final Set<String> identityAliases;
 
-  const _PlaceItem(this.id, this.title, this.subtitle, this.image);
+  const _PlaceItem({
+    required this.title,
+    required this.subtitle,
+    required this.image,
+    required this.identityAliases,
+  });
+}
+
+const Map<String, Set<String>> featuredPlaceAliases = {
+  'masjid_haram': {'المسجد الحرام', 'Masjid al-Haram'},
+  'ghaar_hiraa': {'غار حراء', 'Hira Cave'},
+  'jabal_alnoor': {'جبل النور', 'Jabal Al-Nour'},
+  'jabal_thawr': {'جبل ثور', 'Jabal Thawr'},
+};
+
+Place? findFeaturedPlace(Iterable<Place> places, Iterable<String> aliases) {
+  final expected = aliases.map(_normalizePlaceIdentity).toSet();
+
+  for (final place in places) {
+    final names = <String>{
+      _normalizePlaceIdentity(place.name),
+      _normalizePlaceIdentity(place.nameEn),
+    };
+    if (names.any(expected.contains)) {
+      return place;
+    }
+  }
+  return null;
+}
+
+String _normalizePlaceIdentity(String value) {
+  return value
+      .trim()
+      .toLowerCase()
+      .replaceAll(RegExp(r'[\u064B-\u065F\u0670]'), '')
+      .replaceAll(RegExp('[أإآٱ]'), 'ا')
+      .replaceAll('ى', 'ي')
+      .replaceAll(RegExp(r'[^a-z0-9\u0600-\u06FF]+'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
 }
 
 class _ExperienceItem {

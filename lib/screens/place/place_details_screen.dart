@@ -16,8 +16,9 @@ import 'package:flutter/material.dart';
 import '../../core/app_theme.dart';
 import '../../core/app_widgets.dart';
 import '../../models/place_model.dart';
+import '../../models/place_presentation.dart';
 import '../../services/auth_service.dart';
-import '../../services/external_content_service.dart';
+import '../../services/reviewed_content_section.dart';
 import '../../services/places_service.dart';
 import '../map/map_screen.dart';
 
@@ -168,22 +169,8 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> {
   }
 
   String get translatedCategory {
-    switch (widget.displayCategory) {
-      case 'دينية':
-        return 'category_religious'.tr();
-      case 'تاريخية':
-        return 'category_historical'.tr();
-      case 'طبيعية':
-        return 'category_natural'.tr();
-      case 'تراثية':
-        return 'category_heritage'.tr();
-      case 'معمارية':
-        return 'category_architectural'.tr();
-      case 'الكل':
-        return 'category_all'.tr();
-      default:
-        return widget.displayCategory;
-    }
+    final key = placeCategoryTranslationKey(widget.displayCategory);
+    return key == null ? widget.displayCategory : key.tr();
   }
 
   // =========================================================
@@ -750,52 +737,6 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> {
   // معلومات المعلم
   // =========================================================
 
-  Widget _buildHistoricalInfo() {
-    if (widget.place == null) {
-      return const SizedBox.shrink();
-    }
-
-    final information = widget.place!.localizedHistoricalInfo(isArabic).trim();
-
-    if (information.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    return AppCard(
-      padding: const EdgeInsets.all(18),
-      elevated: true,
-      borderRadius: BorderRadius.circular(20),
-      child: Column(
-        crossAxisAlignment: isArabic
-            ? CrossAxisAlignment.end
-            : CrossAxisAlignment.start,
-        children: [
-          Text(
-            'historical_information'.tr(),
-            textDirection: textDirection,
-            textAlign: isArabic ? TextAlign.right : TextAlign.left,
-            style: const TextStyle(
-              color: AppColors.green,
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            information,
-            textDirection: textDirection,
-            textAlign: isArabic ? TextAlign.right : TextAlign.left,
-            style: const TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 14,
-              height: 1.7,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildNationalAddressCard() {
     final place = widget.place;
 
@@ -1129,9 +1070,10 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> {
                 ),
               ],
               const SizedBox(height: 20),
-              _buildHistoricalInfo().appEnter(
-                delay: const Duration(milliseconds: 210),
-              ),
+              (widget.place == null
+                      ? const SizedBox.shrink()
+                      : ReviewedContentSection(id: widget.place!.id))
+                  .appEnter(delay: const Duration(milliseconds: 210)),
               const SizedBox(height: 20),
               _buildPeopleSection().appEnter(
                 delay: const Duration(milliseconds: 230),
@@ -1166,8 +1108,6 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> {
                 ),
               ).appEnter(delay: const Duration(milliseconds: 250)),
               const SizedBox(height: 25),
-              ExternalContentSection(placeName: widget.displayName)
-                  .appEnter(delay: const Duration(milliseconds: 280)),
               const SizedBox(height: 25),
             ],
           ),

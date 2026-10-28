@@ -1,0 +1,15 @@
+FROM python:3.14.7-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    APP_ENV=production
+WORKDIR /app
+COPY requirements.txt requirements.lock ./
+RUN pip install --no-cache-dir --disable-pip-version-check -r requirements.lock \
+    && pip check \
+    && useradd --uid 10001 --create-home appuser
+
+# Allowlist only: never COPY the project, .env, SQL, tests or backup archives.
+COPY app.py database.py admin_content.py review_content.py production.py gunicorn.conf.py ./
+USER appuser
+CMD ["gunicorn", "--config", "gunicorn.conf.py", "app:app"]

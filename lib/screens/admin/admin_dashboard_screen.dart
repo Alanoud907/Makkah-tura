@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import '../../core/app_theme.dart';
 import '../../services/admin_service.dart';
 import '../../services/auth_service.dart';
+import 'admin_content_screen.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -148,7 +149,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return Directionality(
       textDirection: textDirection,
       child: DefaultTabController(
-        length: 4,
+        length: 5,
         child: Scaffold(
           backgroundColor: AppColors.background,
           appBar: AppBar(
@@ -186,6 +187,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 Tab(text: 'admin_places'.tr()),
                 Tab(text: 'admin_users'.tr()),
                 Tab(text: 'admin_reviews'.tr()),
+                Tab(
+                  text: isArabic ? 'المحتوى والمراجع' : 'Content and sources',
+                ),
               ],
             ),
           ),
@@ -201,10 +205,42 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     _buildPlaces(),
                     _buildUsers(),
                     _buildReviews(),
+                    _buildContent(),
                   ],
                 ),
         ),
       ),
+    );
+  }
+
+  Widget _buildContent() {
+    const sections = [
+      ('research', 'ملخصات المعالم ومراجعها', 'Landmark summaries and sources'),
+      ('shops', 'منافذ شراء التراث', 'Heritage shops'),
+      ('links', 'ربط المنتجات بالمتاجر', 'Product shop links'),
+      ('categories', 'تصنيفات التراث', 'Heritage categories'),
+      ('items', 'عناصر التراث', 'Heritage items'),
+      ('images', 'الصور الإضافية للمعالم', 'Place galleries'),
+      ('people', 'الشخصيات المرتبطة بالمعالم', 'Associated people'),
+    ];
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        for (final section in sections)
+          Card(
+            child: ListTile(
+              title: Text(isArabic ? section.$2 : section.$3),
+              leading: const Icon(Icons.edit_note),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => AdminContentScreen(resource: section.$1),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 

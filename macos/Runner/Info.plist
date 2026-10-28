@@ -28,5 +28,7 @@
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>عرض الموقع وإرفاق موقع تصوير جديد عند اختيار ذلك.</string>
 </dict>
 </plist>
