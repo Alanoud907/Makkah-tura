@@ -11,5 +11,7 @@
 
 !public_images.py
 !recognition_access.py
+!auth_rate_limit.py
+!heritage_content.py
 !public_place_assets/
 !public_place_assets/*.png

@@ -36,10 +36,12 @@ from email.message import EmailMessage
 
 from database import get_db_connection
 from review_content import register_content_routes
+from heritage_content import register_heritage_routes
 from admin_content import register_admin_content
 from flask import Flask, jsonify, request
 from public_images import configure_images
 from recognition_access import configure_recognition_access
+from auth_rate_limit import configure_auth_rate_limit
 from production import SERVER_ERROR, configure_production, register_readiness
 from dotenv import load_dotenv
 from google import genai
@@ -69,6 +71,7 @@ configure_production(app)
 public_image_url = configure_images(app, BACKEND_DIR / "public_place_assets",
                                     os.getenv("PUBLIC_BASE_URL", ""))
 register_content_routes(app, get_db_connection)
+register_heritage_routes(app, get_db_connection)
 
 
 # =========================================================
@@ -204,6 +207,16 @@ def _read_auth_user(optional=False):
             cursor.close()
         if connection is not None:
             connection.close()
+
+
+def _public_user(user):
+    """The only user shape exposed to clients (login and /me): no hash, codes or tokens."""
+    return {
+        "id": user["id"],
+        "name": user["name"],
+        "email": user["email"],
+        "role": user.get("role") or "user",
+    }
 
 
 def _read_admin_user():
@@ -720,12 +733,7 @@ def login():
             "message":
                 "تم تسجيل الدخول بنجاح",
             "token": _create_auth_token(user["id"]),
-            "user": {
-                "id": user["id"],
-                "name": user["name"],
-                "email": user["email"],
-                "role": user.get("role") or "user",
-            },
+            "user": _public_user(user),
         }), 200
 
     except Exception as e:
@@ -733,6 +741,19 @@ def login():
             "success": False,
             "error": SERVER_ERROR,
         }), 500
+
+
+@app.route("/me", methods=["GET"])
+def me():
+    """Current user from a Bearer token; same user shape as /login. Read-only, never cached."""
+    user, error = _read_auth_user(optional=False)
+    if error is not None:
+        response, status = error
+        response.headers["Cache-Control"] = "no-store"
+        return response, status
+    response = jsonify({"success": True, "user": _public_user(user)})
+    response.headers["Cache-Control"] = "no-store"
+    return response, 200
 
 
 # =========================================================
@@ -1341,7 +1362,7 @@ def update_user(user_id):
         if auth_error is not None:
             return auth_error
 
-        if int(auth_user["id"]) != int(user_id) and str(auth_user.get("role")) != "admin":
+        if int(auth_user["id"]) != int(user_id) and str(auth_user.get("role") or "user").strip().lower() != "admin":
             return jsonify({
                 "success": False,
                 "error": "غير مصرح لك بتعديل هذا الحساب",
@@ -1875,7 +1896,7 @@ def get_user_reviews(user_id):
         if auth_error is not None:
             return auth_error
 
-        if int(auth_user["id"]) != int(user_id) and str(auth_user.get("role")) != "admin":
+        if int(auth_user["id"]) != int(user_id) and str(auth_user.get("role") or "user").strip().lower() != "admin":
             return jsonify({"success": False, "error": "غير مصرح لك بعرض تقييمات هذا الحساب"}), 403
 
         connection = get_db_connection()
@@ -1914,7 +1935,7 @@ def get_user_favorites(user_id):
         auth_user, auth_error = _read_auth_user(optional=False)
         if auth_error is not None:
             return auth_error
-        if int(auth_user["id"]) != int(user_id) and str(auth_user.get("role")) != "admin":
+        if int(auth_user["id"]) != int(user_id) and str(auth_user.get("role") or "user").strip().lower() != "admin":
             return jsonify({"success": False, "error": "غير مصرح لك بعرض هذه المفضلة"}), 403
 
         connection = get_db_connection()
@@ -1956,7 +1977,7 @@ def add_user_favorite(user_id, place_id):
         auth_user, auth_error = _read_auth_user(optional=False)
         if auth_error is not None:
             return auth_error
-        if int(auth_user["id"]) != int(user_id) and str(auth_user.get("role")) != "admin":
+        if int(auth_user["id"]) != int(user_id) and str(auth_user.get("role") or "user").strip().lower() != "admin":
             return jsonify({"success": False, "error": "غير مصرح لك بتعديل هذه المفضلة"}), 403
 
         connection = get_db_connection()
@@ -1995,7 +2016,7 @@ def remove_user_favorite(user_id, place_id):
         auth_user, auth_error = _read_auth_user(optional=False)
         if auth_error is not None:
             return auth_error
-        if int(auth_user["id"]) != int(user_id) and str(auth_user.get("role")) != "admin":
+        if int(auth_user["id"]) != int(user_id) and str(auth_user.get("role") or "user").strip().lower() != "admin":
             return jsonify({"success": False, "error": "غير مصرح لك بتعديل هذه المفضلة"}), 403
 
         connection = get_db_connection()
@@ -3161,6 +3182,7 @@ summary_ar وsummary_en جملة واحدة قصيرة لكل لغة، بحد أ
 
 register_admin_content(app, get_db_connection, _read_admin_user)
 configure_recognition_access(app, lambda: _read_auth_user(optional=False), audit_recognition)
+configure_auth_rate_limit(app, audit_recognition, read_user=lambda: _read_auth_user(optional=False))
 register_recognition(app, get_db_connection, lambda: client)
 app.config['MAX_CONTENT_LENGTH'] = 12 * 1024 * 1024
 
