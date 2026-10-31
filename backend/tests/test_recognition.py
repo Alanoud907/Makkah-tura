@@ -31,6 +31,7 @@ def load_app():
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         module._test_connect = connect
+    module.app.config.update(TESTING=True, RECOGNITION_TEST_SKIP_ACCESS=True)
     return module
 
 

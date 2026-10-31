@@ -94,6 +94,54 @@ class ReadinessAndErrorsTests(unittest.TestCase):
         self.assertEqual(response.json, {'success': False, 'database_ready': False})
         self.assertNotIn('PRIVATE', response.get_data(as_text=True))
 
+    def test_ready_uses_actual_database_url_connector_not_local_settings(self):
+        connection = self.connection()
+        with patch('dotenv.load_dotenv'):
+            spec = importlib.util.spec_from_file_location(
+                'readiness_database_under_test', BACKEND / 'database.py'
+            )
+            database = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(database)
+        with patch.dict(os.environ, {
+            'DATABASE_URL': 'mysql://test:fake@db.internal:3307/staging',
+            'DB_HOST': 'wrong-local.invalid', 'DB_PORT': 'invalid',
+        }, clear=True), patch('mysql.connector.connect', return_value=connection) as connector, \
+                patch.object(APP, 'get_db_connection', database.get_db_connection):
+            response = self.client.get('/ready')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json, {'success': True, 'database_ready': True})
+        connector.assert_called_once_with(
+            host='db.internal', port=3307, user='test', password='fake',
+            database='staging', connection_timeout=5
+        )
+        connection.cursor.return_value.execute.assert_called_once_with('SELECT 1')
+        connection.cursor.return_value.close.assert_called_once()
+        connection.close.assert_called_once()
+        connection.commit.assert_not_called()
+
+    def test_ready_successful_select_can_fail_during_cursor_cleanup(self):
+        connection = self.connection(result=(1,))
+        cursor = connection.cursor.return_value
+        cursor.close.side_effect = DatabaseError('PRIVATE_CLEANUP_DETAIL')
+        with patch.object(APP, 'get_db_connection', return_value=connection):
+            response = self.client.get('/ready')
+        cursor.fetchone.assert_called_once()
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json, {'success': False, 'database_ready': False})
+        self.assertNotIn('PRIVATE', response.get_data(as_text=True))
+        connection.close.assert_called_once()
+
+    def test_ready_successful_select_can_fail_during_connection_cleanup(self):
+        connection = self.connection(result=(1,))
+        connection.close.side_effect = DatabaseError('PRIVATE_CLEANUP_DETAIL')
+        with patch.object(APP, 'get_db_connection', return_value=connection):
+            response = self.client.get('/ready')
+        connection.cursor.return_value.fetchone.assert_called_once()
+        connection.cursor.return_value.close.assert_called_once()
+        connection.close.assert_called_once()
+        self.assertEqual(response.status_code, 503)
+        self.assertNotIn('PRIVATE', response.get_data(as_text=True))
+
     def test_ready_failed_query_and_bad_result_are_not_ready(self):
         for fail in ('query', 'result', 'close'):
             connection = self.connection(result=(0,) if fail == 'result' else (1,))
@@ -168,7 +216,8 @@ class DeploymentFilesTests(unittest.TestCase):
         dockerfile = (BACKEND / 'Dockerfile').read_text()
         copies = [line.split()[1:-1] for line in dockerfile.splitlines() if line.startswith('COPY ')]
         allowed = {'requirements.txt', 'requirements.lock', 'app.py', 'database.py', 'admin_content.py',
-                   'review_content.py', 'production.py', 'gunicorn.conf.py'}
+                   'review_content.py', 'production.py', 'public_images.py', 'recognition_access.py',
+                   'public_place_assets/', 'gunicorn.conf.py'}
         self.assertEqual({name for group in copies for name in group}, allowed)
         self.assertIn('USER appuser', dockerfile)
         patterns = (BACKEND / '.dockerignore').read_text().splitlines()

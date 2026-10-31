@@ -26,6 +26,7 @@ from google.genai.errors import APIError
 from admin_content import serial
 import datetime
 import hashlib
+import logging
 import math
 import secrets
 import smtplib
@@ -37,6 +38,8 @@ from database import get_db_connection
 from review_content import register_content_routes
 from admin_content import register_admin_content
 from flask import Flask, jsonify, request
+from public_images import configure_images
+from recognition_access import configure_recognition_access
 from production import SERVER_ERROR, configure_production, register_readiness
 from dotenv import load_dotenv
 from google import genai
@@ -63,6 +66,8 @@ load_dotenv(BACKEND_DIR / ".env")
 app = Flask(__name__)
 
 configure_production(app)
+public_image_url = configure_images(app, BACKEND_DIR / "public_place_assets",
+                                    os.getenv("PUBLIC_BASE_URL", ""))
 register_content_routes(app, get_db_connection)
 
 
@@ -70,10 +75,32 @@ register_content_routes(app, get_db_connection)
 # Gemini AI
 # =========================================================
 
+_GEMINI_KEY_PATTERN = re.compile(r"[A-Za-z0-9._\-]{10,200}")
+
+
+def gemini_key_format(value):
+    """'missing' | 'invalid' | 'valid' from the shape alone; never logs or returns the value.
+
+    A valid shape does not prove Google accepts the key: that is tracked in
+    _PROVIDER_STATE from real provider answers.
+    """
+    if not value:
+        return "missing"
+    return "valid" if _GEMINI_KEY_PATTERN.fullmatch(value) else "invalid"
+
+
 api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
+gemini_key_state = gemini_key_format(api_key)
+if gemini_key_state == "invalid":
+    import logging as _logging
+    _logging.getLogger(__name__).warning(
+        "GEMINI_API_KEY has an invalid format (length %s); recognition is disabled", len(api_key))
 
 # Gemini is optional at startup; recognition reports 503 when unconfigured.
-client = genai.Client(api_key=api_key) if api_key else None
+client = genai.Client(api_key=api_key) if gemini_key_state == "valid" else None
+
+# unverified -> verified after a provider answer; key_rejected / model_unavailable after 401/403/404.
+_PROVIDER_STATE = {"value": "unverified"}
 
 
 # =========================================================
@@ -1540,6 +1567,9 @@ def _read_places(place_id=None):
 
             if not place["images"] and place.get("image"):
                 place["images"] = [place["image"]]
+            place["image_url"] = public_image_url(place.get("image"))
+            place["image_urls"] = [url for value in place["images"]
+                                   if (url := public_image_url(value)) is not None]
         return places
     finally:
         if cursor is not None:
@@ -2615,10 +2645,22 @@ def inside_makkah(lat,lon):
     return distance<=radius
 
 
+_ARABIC_DIGITS=str.maketrans('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹','01234567890123456789')
+# Only a leading English article ("The ", "Al-", "Al ") is dropped; nothing inside a name changes.
+_LEADING_ARTICLE=re.compile(r'^(?:(?:the|al)[\s\-\u2010-\u2015]+)+')
+
+
 def normal(value):
-    value=unicodedata.normalize('NFKC',value or '').lower()
+    """Comparison key for place names: spelling variants only, never a different place.
+
+    Case, Arabic diacritics/tatweel, hamza and alef/yeh/teh-marbuta/Persian letter variants, Latin accents,
+    Arabic-Indic digits, '&' versus 'and', punctuation, spacing and a leading English article are ignored.
+    Synonyms (Kaaba, Great Mosque, ...) are deliberately NOT unified here."""
+    value=unicodedata.normalize('NFKC',value or '').lower().replace('&',' and ')
+    value=_LEADING_ARTICLE.sub('',value.translate(_ARABIC_DIGITS).strip())
+    value=''.join(ch for ch in unicodedata.normalize('NFKD',value) if not unicodedata.combining(ch))
     value=re.sub('[\u064b-\u065f\u0670\u0640]','',value)
-    value=value.translate(str.maketrans({'أ':'ا','إ':'ا','آ':'ا','ى':'ي','ة':'ه'}))
+    value=value.translate(str.maketrans({'أ':'ا','إ':'ا','آ':'ا','ى':'ي','ة':'ه','ی':'ي','ک':'ك'}))
     return re.sub(r'[^\w\u0600-\u06ff]','',value)
 
 
@@ -2632,6 +2674,45 @@ def exif_location(image):
     return lat,lon
 
 
+RECOGNITION_PROVIDER_TIMEOUT_MS = 40000
+
+# One short key=value line per recognition request: codes, flags and timings only. Every value is reduced to
+# [A-Za-z0-9_.-] so provider text, names, coordinates, users and keys can never reach this log by accident.
+_RECOGNITION_AUDIT = logging.getLogger('makkah.recognition')
+if not _RECOGNITION_AUDIT.handlers:
+    _audit_handler = logging.StreamHandler()
+    _audit_handler.setFormatter(logging.Formatter('%(asctime)s recognition %(message)s'))
+    _RECOGNITION_AUDIT.addHandler(_audit_handler)
+    _RECOGNITION_AUDIT.setLevel(logging.INFO)
+    _RECOGNITION_AUDIT.propagate = False
+
+
+def audit_recognition(**fields):
+    parts = []
+    for key, value in fields.items():
+        if value is None:
+            continue
+        if isinstance(value, bool):
+            value = str(value).lower()
+        elif isinstance(value, (list, tuple)):
+            value = ','.join(re.sub(r'[^a-z0-9_]', '', str(item).lower()) for item in value[:8]) or '-'
+        else:
+            value = re.sub(r'[^A-Za-z0-9_.\-]', '_', str(value))[:40]
+        parts.append(f'{key}={value}')
+    _RECOGNITION_AUDIT.info(' '.join(parts))
+RECOGNITION_IMAGE_JPEG_QUALITY = 85
+
+
+def provider_image_part(image):
+    """Explicit JPEG for the SDK, which would otherwise re-encode a PIL image as lossless PNG.
+
+    The image is already orientation-corrected and RGB; saving without EXIF avoids a second rotation."""
+    buffer = io.BytesIO()
+    image.convert('RGB').save(buffer, 'JPEG', quality=RECOGNITION_IMAGE_JPEG_QUALITY)
+    return types.Part.from_bytes(data=buffer.getvalue(), mime_type='image/jpeg')
+
+
+
 def generate_with_recovery(client, prompt, image, logger):
     """Two SDK calls maximum; optional fallback only after transient failures."""
     primary = os.getenv('GEMINI_MODEL', 'gemini-3.8-flash').strip() or 'gemini-3.8-flash'
@@ -2640,13 +2721,16 @@ def generate_with_recovery(client, prompt, image, logger):
     for attempt, model in enumerate(models):
         try:
             response = client.models.generate_content(
-                model=model, contents=[prompt, image],
+                model=model, contents=[prompt, provider_image_part(image)],
                 config=types.GenerateContentConfig(
                     response_mime_type='application/json', response_schema=SCHEMA,
                     temperature=0.1,
+                    thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW),
                     # Disable nested SDK retries: the loop owns the retry budget.
                     http_options=types.HttpOptions(
-                        timeout=20000,
+                        # Also sent to Google as X-Server-Timeout, so this is Google's deadline too (it
+                        # answers 504). Two calls (primary + fallback) must stay under the app's 90 s timeout.
+                        timeout=RECOGNITION_PROVIDER_TIMEOUT_MS,
                         retry_options=types.HttpRetryOptions(attempts=1)),
                 ))
             return response
@@ -2654,8 +2738,8 @@ def generate_with_recovery(client, prompt, image, logger):
             code = getattr(error, 'code', None)
             transient = code in (408, 429, 500, 502, 503, 504) or isinstance(
                 error, (httpx.TimeoutException, httpx.NetworkError))
-            logger.warning('Recognition model=%s attempt=%s code=%s',
-                           model, attempt + 1, code or 'network')
+            logger.warning('Recognition model=%s attempt=%s code=%s status=%s',
+                           model, attempt + 1, code or 'network', getattr(error, 'status', None) or '-')
             if not transient or attempt == len(models) - 1:
                 raise
             time.sleep(1)
@@ -2760,36 +2844,206 @@ def recognition_location_metadata(form, source):
     )
 
 
+# Identity evaluation for recognition contract v2. Fail-closed: a place is only
+# "verified" when every independent piece of evidence below agrees. The model
+# name alone, catalog presence or a capture GPS never verifies identity.
+RECOGNITION_VERIFIABLE_CATEGORIES=('دينية','تاريخية','طبيعية','معالم')
+
+
+def _recognition_setting(name,default,minimum=0.0):
+    try:
+        value=float(os.getenv(name,''))
+    except ValueError:
+        return default
+    return value if math.isfinite(value) and value>minimum else default
+
+
+def recognition_identity_config():
+    return dict(
+        min_confidence=_recognition_setting('RECOGNITION_MIN_CONFIDENCE',0.80),
+        max_accuracy_m=_recognition_setting('RECOGNITION_MAX_ACCURACY_M',100.0),
+        max_age_s=_recognition_setting('RECOGNITION_MAX_LOCATION_AGE_S',600.0),
+        max_geo_age_days=_recognition_setting('RECOGNITION_MAX_GEO_AGE_DAYS',365.0),
+        nearby_m=_recognition_setting('RECOGNITION_NEARBY_M',2000.0),
+        exif_conflict_m=_recognition_setting('RECOGNITION_EXIF_CONFLICT_M',250.0),
+        # No visibility radius is established as fact; unset means nothing can verify.
+        radius_m=_recognition_setting('RECOGNITION_VISIBILITY_RADIUS_M',None),
+    )
+
+
+def recognition_contract_version(form):
+    raw=form.get('contract_version')
+    if raw in (None,''):return 1
+    if raw in ('1','2'):return int(raw)
+    raise ValueError('Invalid contract version')
+
+
+def distance_m(a_lat,a_lon,b_lat,b_lon):
+    a_lat,a_lon,b_lat,b_lon=(math.radians(float(v)) for v in (a_lat,a_lon,b_lat,b_lon))
+    h=math.sin((b_lat-a_lat)/2)**2+math.cos(a_lat)*math.cos(b_lat)*math.sin((b_lon-a_lon)/2)**2
+    return 2*6371008.8*math.asin(min(1.0,math.sqrt(h)))
+
+
+def _geo_checked_age_days(value,today):
+    if isinstance(value,datetime.datetime):value=value.date()
+    if isinstance(value,str):value=datetime.date.fromisoformat(value[:10])
+    return (today-value).days
+
+
+def recognition_nearby(location,places,config):
+    if location is None:return []
+    found=[]
+    for place in places:
+        if place.get('latitude') is None or place.get('longitude') is None:continue
+        meters=distance_m(location[0],location[1],place['latitude'],place['longitude'])
+        if meters<=config['nearby_m']:
+            found.append(dict(place_id=place['id'],name=place.get('name'),name_en=place.get('name_en'),
+                distance_m=round(meters)))
+    return sorted(found,key=lambda item:(item['distance_m'],item['place_id']))[:3]
+
+
+def candidate_place_name(place):
+    """Display names for a candidate, always taken from the MySQL record, never from model text."""
+    return dict(place_id=place['id'],name=place.get('name') or '',name_en=place.get('name_en') or '')
+
+
+def evaluate_identity(data,places,geo_rows,location,source,metadata,now=None,config=None,other_location=None):
+    """Return the v2 identity block and the matched place row (None unless verified)."""
+    config=config or recognition_identity_config()
+    now=now or datetime.datetime.now(datetime.timezone.utc)
+    confidence=float(data['confidence'])
+    band='high' if confidence>=config['min_confidence'] else 'medium' if confidence>=0.5 else 'low'
+    names={normal(data.get(key)) for key in ('name_ar','name_en')}-{''}
+    matches={}
+    for place in places:
+        if names & {normal(place.get('name')),normal(place.get('name_en'))}-{''}:
+            matches[place['id']]=place
+    block=dict(outcome='unverified',reasons=[],name_match='none',distance_m=None,radius_m=config['radius_m'],
+        accuracy_m=None,confidence_band=band)
+    if len(matches)!=1:
+        block['name_match']='ambiguous' if matches else 'none'
+        block['reasons']=['name_ambiguous' if matches else 'name_no_match']
+        return block,None
+    place=next(iter(matches.values()))
+    block['name_match']='exact'
+    reasons=[];hard=[]
+    if data.get('city_assessment')=='outside':hard.append('city_outside')
+    if confidence<config['min_confidence']:reasons.append('low_confidence')
+    if normal(place.get('category')) not in {normal(c) for c in RECOGNITION_VERIFIABLE_CATEGORIES}:
+        reasons.append('category_not_verifiable')
+    accuracy=0.0
+    if location is None:
+        reasons.append('no_location')
+    elif source=='capture_gps':
+        if not metadata:
+            reasons.append('location_metadata_missing')
+        else:
+            block['accuracy_m']=metadata.get('accuracy_m')
+            if metadata.get('capture_mode')!='camera':reasons.append('location_not_live_capture')
+            if metadata.get('precision')!='precise':reasons.append('location_not_precise')
+            if metadata.get('accuracy_m') is None:reasons.append('location_accuracy_unknown')
+            elif metadata['accuracy_m']>config['max_accuracy_m']:reasons.append('location_accuracy_low')
+            else:accuracy=metadata['accuracy_m']
+            if not metadata.get('measured_at'):reasons.append('location_time_unknown')
+            else:
+                measured=datetime.datetime.fromisoformat(metadata['measured_at'][:-1]+'+00:00')
+                age=(now-measured).total_seconds()
+                if age>config['max_age_s'] or age<-60:reasons.append('location_stale')
+    elif source=='photo_exif':
+        # EXIF GPS is embedded metadata that anyone can edit and carries no
+        # measurement time or accuracy: at most a candidate.
+        reasons.append('location_exif_only')
+    else:
+        reasons.append('location_manual')
+    if location is not None and other_location is not None:
+        gap=distance_m(location[0],location[1],other_location[0],other_location[1])
+        if gap>config['exif_conflict_m']+accuracy:reasons.append('location_conflict')
+    confirmed=[row for row in geo_rows if row.get('place_id')==place['id'] and row.get('confirmed')==1]
+    if not confirmed:
+        reasons.append('coordinates_unconfirmed')
+    else:
+        today=now.date()
+        if any(row.get('accuracy_m') is None for row in confirmed):reasons.append('coordinates_accuracy_unknown')
+        if min(_geo_checked_age_days(row['checked_on'],today) for row in confirmed)>config['max_geo_age_days']:
+            reasons.append('coordinates_stale')
+        if location is not None:
+            best=min(confirmed,key=lambda row:distance_m(location[0],location[1],row['latitude'],row['longitude']))
+            meters=distance_m(location[0],location[1],best['latitude'],best['longitude'])
+            block['distance_m']=round(meters)
+            if config['radius_m'] is None:reasons.append('radius_not_configured')
+            elif meters>config['radius_m']+accuracy+float(best.get('accuracy_m') or 0):hard.append('outside_visibility_radius')
+    block['reasons']=hard+reasons
+    if hard:return block,None
+    if reasons:
+        block['outcome']='candidate'
+        block['candidate_place']=candidate_place_name(place)
+        return block,None
+    block['outcome']='verified'
+    return block,place
+
+
 def register_recognition(app,connect,get_client):
     @app.post('/recognize')
     def recognize():
+        contract=1
+        started=time.monotonic()
+        trace={}
+        def elapsed_ms(since):return round((time.monotonic()-since)*1000)
         def answer(status,ar,en,**kwargs):
-            return jsonify(serial(dict(success=True,status=status,identity_verified=False,message_ar=ar,message_en=en,**kwargs))),200
-        if 'image' not in request.files:return jsonify(success=False,error='الصورة مطلوبة / Image required'),400
+            verified=kwargs.pop('identity_verified',False)
+            if contract==2:kwargs['contract_version']=2
+            verdict=kwargs.get('identity') or {}
+            audit_recognition(result=status,contract=contract,outcome=verdict.get('outcome'),reasons=verdict.get('reasons'),
+                name_match=verdict.get('name_match'),confidence=trace.get('confidence'),cache_hit=trace.get('cache_hit'),
+                provider_ms=trace.get('provider_ms'),total_ms=elapsed_ms(started),has_location=trace.get('has_location'),
+                location_source=trace.get('source'))
+            return jsonify(serial(dict(success=True,status=status,identity_verified=verified,message_ar=ar,message_en=en,**kwargs))),200
+        if 'image' not in request.files:return jsonify(success=False,error='الصورة مطلوبة / Image required',error_code='invalid_request'),400
         try:
             raw=request.files['image'].read(10*1024*1024+1)
-            if len(raw)>10*1024*1024:return jsonify(success=False,error='حجم الصورة يتجاوز 10 MB / Image too large'),413
+            if len(raw)>10*1024*1024:return jsonify(success=False,error='حجم الصورة يتجاوز 10 MB / Image too large',error_code='image_too_large'),413
             with Image.open(io.BytesIO(raw)) as original:
                 if original.width*original.height>25_000_000:raise ValueError('Image dimensions too large')
-                try:location=exif_location(original)
-                except (ValueError,TypeError,KeyError,ZeroDivisionError):location=None
-                source='photo_exif' if location else None
+                try:exif=exif_location(original)
+                except (ValueError,TypeError,KeyError,ZeroDivisionError):exif=None
                 original.load();image=ImageOps.exif_transpose(original).convert('RGB');image.thumbnail((1600,1600))
-            if not location and request.form.get('photo_latitude') is not None:
+            contract=recognition_contract_version(request.form)
+            declared=declared_source=None
+            if request.form.get('photo_latitude') is not None:
                 if request.form.get('location_source') not in ('capture_gps','photo_location'):raise ValueError('Photo location source required')
-                location=(float(request.form['photo_latitude']),float(request.form['photo_longitude']))
-                source=request.form['location_source']
-            location_metadata=recognition_location_metadata(request.form,source)
+                declared=(float(request.form['photo_latitude']),float(request.form['photo_longitude']))
+                declared_source=request.form['location_source']
+            # Location source policy. v2: a device measurement taken at capture
+            # (capture_gps) is primary and EXIF GPS is only cross-checked; otherwise
+            # EXIF is used when present, then a manual location. v1 keeps EXIF first.
+            if contract==2 and declared_source=='capture_gps':
+                location,source=declared,declared_source
+            elif exif:
+                location,source=exif,'photo_exif'
+            elif declared:
+                location,source=declared,declared_source
+            else:
+                location=source=None
+            # Measurement metadata belongs to the declared source; EXIF never invalidates it.
+            location_metadata=recognition_location_metadata(request.form,declared_source or source)
+            other_location=declared if source=='photo_exif' else exif
+            trace.update(has_location=location is not None,source=source)
             if location and not inside_makkah(*location):
                 return answer('outside_makkah','موقع الصورة خارج نطاق مكة والمشاعر المحدد للتطبيق.','Photo location is outside the configured Makkah and sacred sites scope.')
         except (UnidentifiedImageError,OSError,ValueError,KeyError,Image.DecompressionBombError) as e:
-            return jsonify(success=False,error='صورة أو موقع غير صالح / Invalid image or photo location'),400
+            return jsonify(success=False,error='صورة أو موقع غير صالح / Invalid image or photo location',error_code='invalid_request'),400
         client=get_client()
-        if client is None:return jsonify(success=False,error='خدمة التعرف غير متاحة مؤقتًا / Recognition service is temporarily unavailable'),503
-        places=[];db_available=True;connection=cursor=None
+        if client is None:return jsonify(success=False,error='خدمة التعرف غير متاحة مؤقتًا / Recognition service is temporarily unavailable',error_code='provider_not_configured'),503
+        places=[];geo_rows=[];db_available=True;connection=cursor=None
         try:
             connection=connect();cursor=connection.cursor(dictionary=True)
             cursor.execute('SELECT * FROM places ORDER BY id');places=cursor.fetchall()
+            if contract==2:
+                try:
+                    cursor.execute('SELECT place_id,latitude,longitude,accuracy_m,confirmed,checked_on FROM place_geo ORDER BY place_id,id')
+                    geo_rows=cursor.fetchall()
+                except Exception:
+                    geo_rows=[];app.logger.warning('Recognition v2 continuing without coordinate documentation')
         except Exception:
             db_available=False;app.logger.warning('Recognition continuing without database enrichment')
         finally:
@@ -2807,32 +3061,82 @@ confidence تقدير ثقتك في تحديد اسم المكان؛ لا تمث
 summary_ar وsummary_en جملة واحدة قصيرة لكل لغة، بحد أقصى 160 حرفًا. إذا كان الاسم من أمثلة القاعدة اترك الملخصين فارغين؛ التطبيق يجلب الوصف المعتمد. لا تخترع تاريخًا أو ساعات عمل
 أو عنوانًا أو إحداثيات أو مصدرًا. الصور غير الواضحة تحتاج تحديد الموقع.
 أمثلة القاعدة: '''+json.dumps(names,ensure_ascii=False)
+        provider_started=time.monotonic()
+        def provider_failed(code,**extra):
+            audit_recognition(result='provider_error',error_code=code,contract=contract,provider_ms=elapsed_ms(provider_started),
+                total_ms=elapsed_ms(started),has_location=trace.get('has_location'),**extra)
         try:
             data, analysis_cached=cached_visual_analysis(client, prompt, image, raw, app.logger)
             confidence=float(data['confidence'])
             city=data['city_assessment']
+            trace.update(confidence=round(confidence,2),cache_hit=analysis_cached,provider_ms=elapsed_ms(provider_started))
         except RecognitionPendingError:
-            return jsonify(success=False,error='تحليل الصورة قيد التنفيذ أو الخدمة مشغولة؛ أعيدي المحاولة بعد قليل / Analysis pending; retry shortly'),503
+            return jsonify(success=False,error='تحليل الصورة قيد التنفيذ أو الخدمة مشغولة؛ أعيدي المحاولة بعد قليل / Analysis pending; retry shortly',error_code='analysis_pending'),503
         except APIError as e:
-            app.logger.warning('Gemini error code %s',e.code)
-            status=429 if e.code==429 else 503
-            if e.code == 404:
-                message = 'النموذج المحدد غير متاح؛ راجعي GEMINI_MODEL في الخادم / Model unavailable'
-            elif e.code in (400, 401, 403):
-                message = 'تعذر استخدام خدمة التعرف؛ راجعي إعدادات المفتاح والنموذج / Check API configuration'
+            app.logger.warning('Gemini error code %s status %s',e.code,getattr(e,'status',None) or '-')
+            detail=(str(getattr(e,'message','') or '')+' '+str(getattr(e,'status','') or '')).lower()
+            retry_after=False
+            if e.code in (401,403) or 'api key' in detail or 'api_key_invalid' in detail:
+                _PROVIDER_STATE['value']='key_rejected'
+                error_code,status='provider_key_rejected',503
+                message='مفتاح خدمة التعرف غير مقبول؛ يلزم تحديثه من مشرف الخادم / Recognition key rejected; the server administrator must update it'
+            elif e.code==404:
+                _PROVIDER_STATE['value']='model_unavailable'
+                error_code,status='provider_model_unavailable',503
+                message='نموذج التعرف غير متاح؛ يراجع المشرف GEMINI_MODEL / Recognition model unavailable'
+            elif e.code==429:
+                error_code,status,retry_after='provider_rate_limited',429,True
+                message='خدمة التعرف مشغولة بعد محاولة محدودة؛ انتظري قليلًا ثم أعيدي التحليل / Recognition busy; retry shortly'
+            elif e.code in (408,504):
+                # Google's deadline passed before the analysis finished: a timeout, not a busy service.
+                error_code,status,retry_after='provider_timeout',503,True
+                message='لم تكتمل خدمة التعرف من تحليل الصورة في الوقت المحدد؛ أعيدي المحاولة، وجرّبي صورة أوضح أو أصغر / The recognition service did not finish analysing the image in time; try again, or use a clearer or smaller photo'
+            elif e.code==400:
+                error_code,status='provider_bad_request',503
+                message='رفضت خدمة التعرف الطلب؛ جرّبي صورة أخرى / The recognition service rejected the request'
             else:
-                message = 'خدمة التعرف مشغولة بعد محاولة محدودة؛ انتظري قليلًا ثم أعيدي التحليل / Recognition busy; retry shortly'
-            result = jsonify(success=False,error=message,provider_code=e.code)
-            if e.code in (429, 503): result.headers['Retry-After'] = '10'
+                error_code,status,retry_after='provider_busy',503,e.code in (500,503)
+                message='خدمة التعرف مشغولة بعد محاولة محدودة؛ انتظري قليلًا ثم أعيدي التحليل / Recognition busy; retry shortly'
+            provider_failed(error_code,provider_code=e.code,provider_status=getattr(e,'status',None))
+            result = jsonify(success=False,error=message,error_code=error_code,provider_code=e.code)
+            if retry_after: result.headers['Retry-After'] = '10'
             return result,status
-        except (httpx.TimeoutException, httpx.NetworkError):
-            return jsonify(success=False,error='انتهت مهلة الاتصال بخدمة التعرف؛ أعيدي المحاولة لاحقًا / Recognition connection timed out'),503
-        except Exception:
-            app.logger.exception('Recognition provider failed')
-            return jsonify(success=False,error='تعذر تحليل الصورة؛ حاولي مجددًا / Unable to analyse image'),502
+        except httpx.TimeoutException:
+            provider_failed('provider_timeout')
+            return jsonify(success=False,error='انتهت مهلة الاتصال بخدمة التعرف؛ أعيدي المحاولة لاحقًا / Recognition connection timed out',error_code='provider_timeout'),503
+        except httpx.NetworkError:
+            provider_failed('provider_network')
+            return jsonify(success=False,error='تعذر الاتصال بخدمة التعرف؛ تحققي من الشبكة وأعيدي المحاولة / Could not reach the recognition service',error_code='provider_network'),503
+        except (UnicodeError,httpx.InvalidURL,httpx.LocalProtocolError,httpx.UnsupportedProtocol):
+            # The request could not even be built (for example an unusable key): nothing left the server.
+            app.logger.warning('Recognition request could not be built; check the provider configuration')
+            return jsonify(success=False,error='خدمة التعرف غير مهيأة بشكل صحيح على الخادم / Recognition is not configured correctly on the server',error_code='provider_not_configured'),503
+        except Exception as error:
+            app.logger.warning('Recognition provider failed: %s', type(error).__name__)
+            return jsonify(success=False,error='تعذر تحليل الصورة؛ حاولي مجددًا / Unable to analyse image',error_code='analysis_failed'),502
+        _PROVIDER_STATE['value']='verified'
         if not data['is_place']:return answer('not_a_place','الصورة لا تعرض مكانًا يمكن التعرف عليه.','The image does not show a recognisable place.')
         if city=='outside' and confidence>=0.8:
             return answer('outside_makkah','تشير الصورة إلى مكان خارج مكة. تحققي من الصورة أو موقع تصويرها.','The image appears to show a place outside Makkah. Check the photo and its location.')
+        v2=dict(place=None,place_id=None)
+        if contract==2:
+            try:
+                identity,matched=evaluate_identity(data,places,geo_rows,location,source,location_metadata,other_location=other_location)
+                nearby=recognition_nearby(location,places,recognition_identity_config())
+            except Exception as error:
+                app.logger.warning('Recognition identity evaluation failed: %s', type(error).__name__)
+                identity,matched,nearby=dict(outcome='unverified',reasons=['evaluation_error'],name_match='none',
+                    distance_m=None,radius_m=None,accuracy_m=None,confidence_band='low'),None,[]
+            v2.update(identity=identity,nearby=nearby)
+            if matched is not None:
+                try:detail=(_read_places(matched['id']) or [None])[0]
+                except Exception:detail=None
+                if detail is not None:
+                    v2.update(identity_verified=True,place_id=matched['id'],place=detail)
+                else:
+                    # Catalog detail unavailable: never claim a verified identity without the MySQL record.
+                    identity.update(outcome='candidate',reasons=['place_record_unavailable'],
+                        candidate_place=candidate_place_name(matched))
         # A model-generated name, confidence, catalog match or capture GPS is
         # not independent evidence that this image depicts that exact place.
         # No verified-identity resolver exists in this foundational phase.
@@ -2840,7 +3144,7 @@ summary_ar وsummary_en جملة واحدة قصيرة لكل لغة، بحد أ
             return answer('needs_location',
                 'أضيفي موقع تصوير الصورة للتحقق من النطاق؛ لا تكفي الصورة لتأكيد هوية المكان.',
                 'Add the photo location to check the scope; the image cannot confirm the place identity.',
-                place=None, place_id=None, source='unverified')
+                source='unverified', **v2)
         # Never echo provider names, summaries or catalog identities as facts.
         # Keep the existing scene response compatible with older clients.
         return answer('makkah_scene',
@@ -2849,13 +3153,14 @@ summary_ar وsummary_en جملة واحدة قصيرة لكل لغة، بحد أ
             landmark='مكان غير محدد', landmark_en='Unidentified place',
             description_ar='وصف عام غير مؤكد: الإحداثيات المرفقة داخل النطاق التقريبي، ولم يمكن التحقق من هوية المكان المصوّر.',
             description_en='Unverified general description: the attached coordinates are within the approximate scope, but the photographed place identity could not be verified.',
-            place_id=None, place=None, source='unverified', location_basis=source,
+            source='unverified', location_basis=source,
             analysis_cached=analysis_cached, database_available=db_available,
             photo_location={'latitude':location[0],'longitude':location[1]},
-            location_metadata=location_metadata)
+            location_metadata=location_metadata, **v2)
 
 
 register_admin_content(app, get_db_connection, _read_admin_user)
+configure_recognition_access(app, lambda: _read_auth_user(optional=False), audit_recognition)
 register_recognition(app, get_db_connection, lambda: client)
 app.config['MAX_CONTENT_LENGTH'] = 12 * 1024 * 1024
 
@@ -2876,8 +3181,11 @@ def health():
     finally:
         if connection is not None:
             connection.close()
+    provider = _PROVIDER_STATE['value']
     return jsonify(success=True, database_ready=database_ready,
-                   recognition_ready=client is not None,
+                   recognition_ready=client is not None and provider not in ('key_rejected', 'model_unavailable'),
+                   recognition_key_format=gemini_key_state,
+                   recognition_provider=provider,
                    scope='Makkah city and sacred sites; configured approximate radius',
                    scope_radius_km=float(os.getenv('MAKKAH_SCOPE_RADIUS_KM', '30')))
 
