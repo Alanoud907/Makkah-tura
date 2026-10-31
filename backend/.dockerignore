@@ -8,3 +8,8 @@
 !review_content.py
 !production.py
 !gunicorn.conf.py
+
+!public_images.py
+!recognition_access.py
+!public_place_assets/
+!public_place_assets/*.png

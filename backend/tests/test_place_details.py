@@ -105,3 +105,21 @@ class PlaceDetailsTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json, {'success': True, 'places': []})
         self.assertEqual(self.client.get('/places/1').status_code, 404)
+
+    def test_absolute_image_fields_are_additive_for_list_detail_and_gallery(self):
+        from flask import Flask
+        from pathlib import Path
+        from public_images import configure_images
+        url = configure_images(Flask('public_test'), Path(APP.__file__).parent / 'public_place_assets',
+                               'https://example.test')
+        self.store.db.execute("UPDATE places SET image='assets/images/places/masjid_haram.png' WHERE id=1")
+        self.store.db.executemany('INSERT INTO place_images VALUES (?,?,?,?)', [
+            (1, 1, 'assets/images/places/jabal_thawr.png', 1), (2, 1, '../.env', 2)])
+        self.store.db.commit()
+        with patch.object(APP, 'public_image_url', url):
+            detail = self.client.get('/places/1').json['place']
+            self.assertEqual(detail, self.client.get('/places').json['places'][0])
+            self.assertEqual(detail['image'], 'assets/images/places/masjid_haram.png')
+            self.assertEqual(detail['images'], ['assets/images/places/jabal_thawr.png', '../.env'])
+            self.assertEqual(detail['image_url'], 'https://example.test/media/places/masjid_haram.png')
+            self.assertEqual(detail['image_urls'], ['https://example.test/media/places/jabal_thawr.png'])

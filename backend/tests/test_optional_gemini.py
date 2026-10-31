@@ -30,6 +30,7 @@ class OptionalGeminiTests(unittest.TestCase):
             module = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(module)
         module.app.config['TESTING'] = True
+        module.app.config.update(TESTING=True, RECOGNITION_TEST_SKIP_ACCESS=True)
         return module, constructor, provider, database
 
     def image_request(self, client):
@@ -55,6 +56,7 @@ class OptionalGeminiTests(unittest.TestCase):
         self.assertEqual(response.get_json(), {
             'success': False,
             'error': 'خدمة التعرف غير متاحة مؤقتًا / Recognition service is temporarily unavailable',
+            'error_code': 'provider_not_configured',
         })
         self.assertNotIn('offline-test-secret', response.get_data(as_text=True))
         self.assertNotIn('GEMINI_API_KEY', response.get_data(as_text=True))
