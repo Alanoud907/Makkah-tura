@@ -134,9 +134,9 @@ class Store:
             CREATE TABLE place_images (
                 id INTEGER PRIMARY KEY, place_id INTEGER, image TEXT, sort_order INTEGER
             );
-            INSERT INTO users VALUES (1,'Test one','one@example.invalid','visitor','user','2026-01-01');
-            INSERT INTO users VALUES (2,'Test two','two@example.invalid','visitor','user','2026-01-01');
-            INSERT INTO users VALUES (3,'Test admin','admin@example.invalid','visitor','admin','2026-01-01');
+            INSERT INTO users VALUES (1,'Test one','one@example.test','visitor','user','2026-01-01');
+            INSERT INTO users VALUES (2,'Test two','two@example.test','visitor','user','2026-01-01');
+            INSERT INTO users VALUES (3,'Test admin','admin@example.test','visitor','admin','2026-01-01');
             INSERT INTO places (id,name,name_en,image,category) VALUES
                 (1,'معلم اختبار','Test place','assets/test.png','تاريخية'),
                 (2,'معلم آخر','Other place','assets/other.png','طبيعية');
