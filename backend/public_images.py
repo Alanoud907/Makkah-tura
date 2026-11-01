@@ -45,4 +45,10 @@ def configure_images(app, root, origin=''):
         response.headers['X-Content-Type-Options'] = 'nosniff'
         return response
 
+    def is_placeholder(value):
+        """True for neutral stand-in graphics (file name starts with 'placeholder_'), never a real photo."""
+        path = asset(value)
+        return bool(path and path.name.startswith('placeholder_'))
+
+    image_url.is_placeholder = is_placeholder
     return image_url

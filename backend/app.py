@@ -1544,11 +1544,13 @@ def _read_places(place_id=None):
             FROM places p
             LEFT JOIN (
                 SELECT
-                    place_id,
+                    rr.place_id,
                     ROUND(AVG(rating), 2) AS average_rating,
                     COUNT(*) AS total_reviews
-                FROM place_reviews
-                GROUP BY place_id
+                FROM place_reviews rr
+                INNER JOIN users u ON u.id = rr.user_id
+                WHERE """ + PUBLIC_REVIEWER_SQL + """
+                GROUP BY rr.place_id
             ) r ON r.place_id = p.id
             """
         if place_id is not None:
@@ -1563,6 +1565,9 @@ def _read_places(place_id=None):
         # -------------------------------------------------
 
         for place in places:
+            # MariaDB يعيد AVG بنوع Decimal فيُرسَل نصًا ('4.00'): نوحّده رقمًا كما في /reviews.
+            place["rating"] = float(place.get("rating") or 0)
+            place["review_count"] = int(place.get("review_count") or 0)
             try:
                 cursor.execute(
                     """
@@ -1589,6 +1594,7 @@ def _read_places(place_id=None):
             if not place["images"] and place.get("image"):
                 place["images"] = [place["image"]]
             place["image_url"] = public_image_url(place.get("image"))
+            place["image_placeholder"] = public_image_url.is_placeholder(place.get("image"))
             place["image_urls"] = [url for value in place["images"]
                                    if (url := public_image_url(value)) is not None]
         return places
@@ -1622,6 +1628,11 @@ def get_place(place_id):
 # تقييمات المعالم
 # =========================================================
 
+# حسابات الاختبار (بريد تحت النطاق المحجوز .invalid، RFC 2606/6761، لا يستقبل رسائل)
+# لا تدخل في المتوسط العام ولا تظهر مراجعاتها لغير صاحبها؛ تبقى محفوظة ولا تُحذف.
+PUBLIC_REVIEWER_SQL = "SUBSTR(LOWER(COALESCE(u.email, '')), -8) <> '.invalid'"
+
+
 def _refresh_place_rating(cursor, place_id):
     """Return the authoritative review summary without writing to places."""
     cursor.execute(
@@ -1629,8 +1640,9 @@ def _refresh_place_rating(cursor, place_id):
         SELECT
             COALESCE(ROUND(AVG(rating), 2), 0) AS average_rating,
             COUNT(*) AS total_reviews
-        FROM place_reviews
-        WHERE place_id = %s
+        FROM place_reviews pr
+        INNER JOIN users u ON u.id = pr.user_id
+        WHERE pr.place_id = %s AND """ + PUBLIC_REVIEWER_SQL + """
         """,
         (place_id,),
     )
@@ -1685,11 +1697,11 @@ def _fetch_place_reviews_payload(cursor, place_id, current_user_id=None):
             pr.created_at
         FROM place_reviews pr
         LEFT JOIN users u ON u.id = pr.user_id
-        WHERE pr.place_id = %s
+        WHERE pr.place_id = %s AND (pr.user_id = %s OR """ + PUBLIC_REVIEWER_SQL + """)
         ORDER BY pr.created_at DESC, pr.id DESC
         LIMIT 50
         """,
-        (place_id,),
+        (place_id, current_user_id),
     )
     reviews = [_serialize_review_row(row) for row in cursor.fetchall()]
 
