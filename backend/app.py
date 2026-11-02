@@ -37,6 +37,8 @@ from email.message import EmailMessage
 from database import get_db_connection
 from review_content import register_content_routes
 from heritage_content import register_heritage_routes
+import landmark_catalog
+from place_suggestions import register_suggestion_routes
 from admin_content import register_admin_content
 from flask import Flask, jsonify, request
 from public_images import configure_images
@@ -1597,6 +1599,12 @@ def _read_places(place_id=None):
             place["image_placeholder"] = public_image_url.is_placeholder(place.get("image"))
             place["image_urls"] = [url for value in place["images"]
                                    if (url := public_image_url(value)) is not None]
+        # تصنيفات الأسبوع 11 (مشتركة للتطبيق والموقع) + رابط خرائط Google + مصدر التقييم.
+        try:
+            landmark_catalog.annotate(places, cursor)
+        except Exception:
+            # لا تفشل القائمة ولا تفاصيل التعرف بسبب جداول التصنيف.
+            landmark_catalog.annotate(places, None)
         return places
     finally:
         if cursor is not None:
@@ -1608,7 +1616,14 @@ def _read_places(place_id=None):
 @app.route("/places", methods=["GET"])
 def get_places():
     try:
-        return jsonify({"success": True, "places": _read_places()})
+        places = landmark_catalog.filter_places(_read_places(), request.args)
+    except ValueError:
+        return jsonify({"success": False, "error": "معامل تصفية غير صالح / Invalid filter",
+                        "error_code": "invalid_filter"}), 400
+    except Exception as e:
+        return jsonify({"success": False, "error": SERVER_ERROR}), 500
+    try:
+        return jsonify({"success": True, "places": places})
     except Exception as e:
         return jsonify({"success": False, "error": SERVER_ERROR}), 500
 
@@ -3070,7 +3085,7 @@ def register_recognition(app,connect,get_client):
         places=[];geo_rows=[];db_available=True;connection=cursor=None
         try:
             connection=connect();cursor=connection.cursor(dictionary=True)
-            cursor.execute('SELECT * FROM places ORDER BY id');places=cursor.fetchall()
+            cursor.execute('SELECT * FROM places ORDER BY id');places=landmark_catalog.recognition_pool(cursor.fetchall())
             if contract==2:
                 try:
                     cursor.execute('SELECT place_id,latitude,longitude,accuracy_m,confirmed,checked_on FROM place_geo ORDER BY place_id,id')
@@ -3193,6 +3208,9 @@ summary_ar وsummary_en جملة واحدة قصيرة لكل لغة، بحد أ
 
 
 register_admin_content(app, get_db_connection, _read_admin_user)
+landmark_catalog.register_category_routes(app)
+# lambda: resolved at call time (same connection factory the rest of the app uses).
+register_suggestion_routes(app, lambda: get_db_connection(), _read_auth_user, _read_admin_user)
 configure_recognition_access(app, lambda: _read_auth_user(optional=False), audit_recognition)
 configure_auth_rate_limit(app, audit_recognition, read_user=lambda: _read_auth_user(optional=False))
 register_recognition(app, get_db_connection, lambda: client)
