@@ -6,8 +6,6 @@ Structural changes live here as numbered files, each with a matching `.rollback.
 | File | Adds | Status |
 |---|---|---|
 | `002_heritage_adhkar.sql` | `place_heritage`, `adhkar` with `review_status`/`reviewed_by`/`reviewed_on` | Not applied anywhere |
-| `003_landmark_categories_suggestions.sql` | `place_categories`, `place_category_links`, `place_relations`, `place_suggestions`, `places.recognition_enabled` (week 11) | Applied only to the isolated local test DB `makkah_tura_w11_test` (apply ×2, rollback, re-apply verified) |
-| `004_week11_landmarks_DATA.sql` | 11 verified landmarks (data only; requires 003), each `recognition_enabled = 0`, `confirmed = 0` | Applied only to the isolated local test DB `makkah_tura_w11_test` |
 
 ## Rules
 
