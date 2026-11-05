@@ -13,5 +13,7 @@
 !recognition_access.py
 !auth_rate_limit.py
 !heritage_content.py
+!landmark_catalog.py
+!place_suggestions.py
 !public_place_assets/
 !public_place_assets/*.png

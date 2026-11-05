@@ -10,7 +10,7 @@ RUN pip install --no-cache-dir --disable-pip-version-check -r requirements.lock 
     && useradd --uid 10001 --create-home appuser
 
 # Allowlist only: never COPY the project, .env, SQL, tests or backup archives.
-COPY app.py database.py admin_content.py review_content.py production.py public_images.py recognition_access.py auth_rate_limit.py heritage_content.py gunicorn.conf.py ./
+COPY app.py database.py admin_content.py review_content.py production.py public_images.py recognition_access.py auth_rate_limit.py heritage_content.py landmark_catalog.py place_suggestions.py gunicorn.conf.py ./
 COPY public_place_assets/ ./public_place_assets/
 USER appuser
 CMD ["gunicorn", "--config", "gunicorn.conf.py", "app:app"]
