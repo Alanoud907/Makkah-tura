@@ -1599,6 +1599,13 @@ def _read_places(place_id=None):
             place["image_placeholder"] = public_image_url.is_placeholder(place.get("image"))
             place["image_urls"] = [url for value in place["images"]
                                    if (url := public_image_url(value)) is not None]
+        # نسب الصور (المصوّر والمصدر والترخيص): فارغة قبل الترحيل 006 ولا تُفشل القائمة.
+        try:
+            landmark_catalog.attach_image_credits(places, cursor, public_image_url)
+        except Exception:
+            for place in places:
+                place['image_credits'] = []
+                place['image_credit'] = None
         # تصنيفات الأسبوع 11 (مشتركة للتطبيق والموقع) + رابط خرائط Google + مصدر التقييم.
         try:
             landmark_catalog.annotate(places, cursor)

@@ -1,4 +1,4 @@
-"""Week 11 end-to-end on a REAL MariaDB: migration 003 + data 004 + Flask routes, real SQL.
+"""Week 11 end-to-end on a REAL MariaDB: migrations 003 + 004 + 005 (hotels removed) + 006 + 008 (Hira district and Quran museum removed) + Flask routes, real SQL.
 
 Runs only when the isolated local test database exists (never makkah_tura, never production):
   MAKKAH_W11_TEST_DB=makkah_tura_w11_test  (default)  via the XAMPP socket below.
@@ -84,26 +84,29 @@ class Week11MariaDBTests(unittest.TestCase):
         everything = self.places()
         names = {p['name'] for p in everything}
         for name in ('منى', 'مزدلفة', 'جبل عرفات (جبل الرحمة)', 'مسجد الخيف', 'مسجد نمرة', 'مسجد المشعر الحرام',
-                     'مسجد التنعيم (مسجد عائشة)', 'مسجد الجن', 'حي حراء الثقافي', 'متحف القرآن الكريم', 'معرض عمارة الحرمين الشريفين'):
+                     'مسجد التنعيم (مسجد عائشة)', 'مسجد الجن', 'معرض عمارة الحرمين الشريفين'):
             self.assertIn(name, names)
+        self.assertFalse({'حي حراء الثقافي', 'متحف القرآن الكريم'} & names)  # removed by owner decision (migration 008)
         landmarks = self.places('?scope=landmarks')
         self.assertFalse([p for p in landmarks if 'hotels' in p['categories']])
-        self.assertEqual(len(everything) - len(landmarks), 5)  # exactly the five hotels hidden, none deleted
+        self.assertEqual(len(everything), len(landmarks))  # after 005 every place is a landmark
         sacred = {p['name'] for p in self.places('?category=sacred_sites')}
         self.assertTrue({'منى', 'مزدلفة', 'جبل عرفات (جبل الرحمة)', 'مسجد الخيف', 'مسجد نمرة', 'مسجد المشعر الحرام'} <= sacred)
         self.assertEqual({p['name'] for p in self.places('?category=museums_culture')},
-                         {'حي حراء الثقافي', 'متحف القرآن الكريم', 'معرض عمارة الحرمين الشريفين'})
+                         {'معرض عمارة الحرمين الشريفين'})
         historical = {p['name'] for p in self.places('?category=historical')}
         self.assertTrue({'غار حراء', 'جبل النور', 'جبل ثور', 'جبل عرفات (جبل الرحمة)'} <= historical)
 
-    def test_fifteen_landmarks_no_duplicates_no_hotels(self):
+    def test_count_thirteen_landmarks_no_duplicates_no_hotels(self):
         landmarks = self.places('?scope=landmarks')
-        self.assertEqual(len(landmarks), 15)  # 4 original + 11 week-11, hotels excluded
-        self.assertEqual(len({p['name'] for p in landmarks}), 15)
-        self.assertEqual(len({p['id'] for p in landmarks}), 15)
-        self.assertEqual(len({(round(float(p['latitude']), 4), round(float(p['longitude']), 4)) for p in landmarks}), 15)
+        self.assertEqual(len(landmarks), 13)  # 4 original + 9 week-11; the five hotels and the Hira district + Quran museum are gone
+        self.assertEqual(len({p['name'] for p in landmarks}), 13)
+        self.assertEqual(len({p['id'] for p in landmarks}), 13)
+        self.assertEqual(len({(round(float(p['latitude']), 4), round(float(p['longitude']), 4)) for p in landmarks}), 13)
         self.assertFalse([p['name'] for p in landmarks if 'hotels' in p['categories'] or not p['categories']])
-        self.assertEqual(len(self.places('?category=hotels')), 5)  # hotels still in MySQL, separately reachable
+        self.assertEqual(self.client.get('/places?category=hotels').status_code, 400)  # the category no longer exists
+        self.assertEqual(len(self.places()), 13)  # 13 landmarks, zero hotels
+        self.assertFalse({18, 19} & {p['id'] for p in self.places()})  # ids are never reused or renumbered
 
     def test_area_points_are_marked_as_representative(self):
         c = connect()
@@ -164,7 +167,7 @@ class Week11MariaDBTests(unittest.TestCase):
         self.assertLess(len(listed.data), 100_000)  # the list never carries photo bytes
         self.assertLess(list_seconds, 1.0)
         t = time.perf_counter()
-        self.assertEqual(len(self.client.get('/places?scope=landmarks').get_json()['places']), 15)
+        self.assertEqual(len(self.client.get('/places?scope=landmarks').get_json()['places']), 13)
         self.assertLess(time.perf_counter() - t, 1.0)
         image = self.client.get(f'/admin/suggestions/{sid}/image', headers=self.auth('admin'))
         self.assertEqual((image.status_code, len(image.data)), (200, len(big)))
@@ -183,7 +186,7 @@ class Week11MariaDBTests(unittest.TestCase):
             h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
             return 2 * 6371000 * math.asin(math.sqrt(h))
         display = {r['place_id']: r for r in rows if r['is_display']}
-        self.assertEqual(len(display), 11)
+        self.assertEqual(len(display), 9)
         for r in display.values():
             self.assertTrue(r['notes'] and r['accuracy_m'], r['place_id'])  # every point says what it represents
         for r in (r for r in rows if not r['is_display']):
@@ -197,7 +200,7 @@ class Week11MariaDBTests(unittest.TestCase):
         self.assertIn({'id': mina, 'relation': 'part_of'}, by_name['مسجد الخيف']['related_places'])
         self.assertIn({'id': by_name['جبل النور']['id'], 'relation': 'located_on'}, by_name['غار حراء']['related_places'])
         self.assertIn({'id': by_name['غار حراء']['id'], 'relation': 'contains'}, by_name['جبل النور']['related_places'])
-        self.assertIn({'id': by_name['حي حراء الثقافي']['id'], 'relation': 'related'}, by_name['جبل النور']['related_places'])
+        self.assertEqual(by_name['جبل النور']['related_places'], [{'id': by_name['غار حراء']['id'], 'relation': 'contains'}])  # no Hira district any more
         khayf = by_name['مسجد الخيف']
         self.assertTrue(khayf['google_maps_url'].startswith('https://www.google.com/maps/search/?api=1&query='))
         self.assertEqual((khayf['rating_source'], khayf['rating'], khayf['review_count']), ('makkah_tura', 0.0, 0))
@@ -210,7 +213,8 @@ class Week11MariaDBTests(unittest.TestCase):
         c.close()
         self.assertIn('المسجد الحرام', pool)
         self.assertNotIn('منى', pool)
-        self.assertNotIn('متحف القرآن الكريم', pool)
+        self.assertFalse({'متحف القرآن الكريم', 'حي حراء الثقافي'} & pool)
+        self.assertEqual(len(pool), 4)  # recognition still sees only the four original landmarks
 
     def test_suggestion_lifecycle_with_real_sql(self):
         name = f'معلم تجريبي {self.tag}'

@@ -17,3 +17,6 @@
 !place_suggestions.py
 !public_place_assets/
 !public_place_assets/*.png
+!public_place_assets/*.jpg
+!public_place_assets/*.jpeg
+!public_place_assets/*.webp
