@@ -93,7 +93,7 @@ class IdentityV2Tests(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
         self.places = [
-            place(1, 'موفنبيك برج هاجر مكة', 'Movenpick Hajar Tower', 'فنادق'),
+            place(1, 'سوق العزيزية', 'Aziziyah Market', 'أسواق'),
             place(6, 'المسجد الحرام', 'Masjid al-Haram', 'دينية'),
             place(7, 'غار حراء', 'Hira Cave', 'تاريخية', 21.4572, 39.8576),
         ]
@@ -188,8 +188,8 @@ class IdentityV2Tests(unittest.TestCase):
         self.analysis['confidence'] = 0.7
         self.assert_not_verified(self.identity(), 'low_confidence', 'candidate')
 
-    def test_hotel_category_is_not_visually_verifiable(self):
-        self.analysis.update(name_ar='موفنبيك برج هاجر مكة', name_en='')
+    def test_non_landmark_category_is_not_visually_verifiable(self):
+        self.analysis.update(name_ar='سوق العزيزية', name_en='')
         self.geo = [geo(1)]
         self.assert_not_verified(self.identity(), 'category_not_verifiable', 'candidate')
 

@@ -3,8 +3,9 @@
 One place keeps one row in `places`; its categories come from `place_category_links`
 (migration 003). Until 003 is applied the legacy `places.category` text is mapped to the
 new keys, so the API answers the same shape before and after the migration.
-Hotels stay in MySQL (favorites and reviews keep their rows) but are not landmarks:
-`show_on_landmark_map` is false for them and `/places?scope=landmarks` leaves them out.
+Hotels were removed for good (migration 005, supervisor's requirement of week 11): there is no hotels
+category any more. A leftover link to an unknown key (e.g. a database that has not run 005 yet) keeps
+`show_on_landmark_map` false, so such a row never reaches the landmark map or `?scope=landmarks`.
 """
 from urllib.parse import quote
 
@@ -21,17 +22,15 @@ CATEGORIES = (
     ('museums_culture', 'متاحف ومراكز ثقافية', 'Museums & cultural centres', True, 3),
     ('markets', 'أسواق', 'Markets', True, 4),
     ('sacred_sites', 'مشاعر مقدسة', 'Holy sites', True, 5),
-    ('hotels', 'فنادق', 'Hotels', False, 90),
 )
 CATEGORY_KEYS = tuple(c[0] for c in CATEGORIES)
 LANDMARK_KEYS = frozenset(c[0] for c in CATEGORIES if c[3])
-# What a registered user may suggest: landmarks only (no hotels).
+# What a registered user may suggest: every category.
 SUGGESTIBLE_KEYS = LANDMARK_KEYS
 
 # Legacy `places.category` values (Flask, Flutter, Base44) -> new key.
 # Mountains and natural sites belong to "historical landmarks" (doctor's week 11 note).
 LEGACY_TO_KEY = {
-    'فنادق': 'hotels', 'فندق': 'hotels', 'hotels': 'hotels',
     'دينية': 'mosques', 'مسجد': 'mosques', 'مساجد': 'mosques', 'mosques': 'mosques',
     'تاريخية': 'historical', 'تاريخي': 'historical', 'طبيعية': 'historical', 'جبل': 'historical',
     'معالم تاريخية': 'historical', 'historical': 'historical',
@@ -43,7 +42,7 @@ LEGACY_TO_KEY = {
 # New key -> legacy label stored in places.category for rows created after 003
 # (older clients keep working because they read the legacy text).
 KEY_TO_LEGACY = {'historical': 'تاريخية', 'mosques': 'دينية', 'museums_culture': 'متاحف',
-                 'markets': 'أسواق', 'sacred_sites': 'مشاعر', 'hotels': 'فنادق'}
+                 'markets': 'أسواق', 'sacred_sites': 'مشاعر'}
 
 
 def is_missing_table(error):
@@ -129,7 +128,7 @@ def annotate(places, cursor):
             keys = [primary] if primary else []
         place['category_key'] = primary
         place['categories'] = keys
-        # A place with no known category is not a hotel, so it stays on the map.
+        # A place with no known category stays on the map; a link to an unknown key (stale 'hotels') hides it.
         place['show_on_landmark_map'] = all(k in LANDMARK_KEYS for k in keys)
         place['related_places'] = relations.get(pid, [])
         place['google_maps_url'] = google_maps_url(place)
@@ -137,8 +136,51 @@ def annotate(places, cursor):
     return places
 
 
+# Every photo the apps show is a downscaled copy (max 1280 px) that the cards crop to fit: CC BY / BY-SA ask to say that it was modified.
+IMAGE_CHANGES = 'Resized and cropped for display'
+
+
+def attribution_text(row):
+    """One line the apps can show as-is: «Photo: <author> · <licence> · <source>» (public domain / CC0 need no credit)."""
+    author = str(row.get('author') or '').strip()
+    license_name = str(row.get('license') or '').strip()
+    source = str(row.get('source_name') or '').strip()
+    return ' · '.join(part for part in (author, license_name, source) if part)
+
+
+def attach_image_credits(places, cursor, image_url):
+    """Adds `image_credits` (one entry per credited image, in gallery order) and `image_credit` (the main
+    image's entry or None). Every place gets both keys. Before migration 006 the table does not exist:
+    the lists are empty and nothing else changes."""
+    credits = {}
+    if cursor is not None:
+        try:
+            cursor.execute('SELECT place_id, image, title, author, license, license_url, source_name, source_url, '
+                           'attribution_required FROM place_image_credits')
+            for row in cursor.fetchall():
+                credits[(int(row['place_id']), row['image'])] = row
+        except MySQLError as error:
+            if not is_missing_table(error):
+                raise
+    for place in places:
+        entries = []
+        for value in place.get('images') or []:
+            row = credits.get((int(place['id']), value))
+            url = image_url(value)
+            if row and url:
+                entries.append(dict(
+                    image_url=url, title=row.get('title'), author=row['author'], license=row['license'],
+                    license_url=row.get('license_url'), source_name=row['source_name'], source_url=row['source_url'],
+                    attribution_required=bool(row.get('attribution_required')), attribution=attribution_text(row),
+                    modified=True, changes=IMAGE_CHANGES))
+        place['image_credits'] = entries
+        main = image_url(place.get('image'))
+        place['image_credit'] = next((e for e in entries if e['image_url'] == main), None)
+    return places
+
+
 def filter_places(places, args):
-    """`?scope=landmarks` hides hotels; `?category=<key>` keeps places tagged with that key.
+    """`?scope=landmarks` keeps places shown on the landmark map; `?category=<key>` keeps places tagged with that key.
     Without parameters the list is unchanged (older app and site builds keep working)."""
     scope = (args.get('scope') or '').strip()
     category = (args.get('category') or '').strip()

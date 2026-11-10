@@ -6,19 +6,14 @@ import test_optional_gemini as base
 LOADER = base.OptionalGeminiTests('test_production_starts_with_missing_empty_or_whitespace_key')
 FAKE_KEY = 'AQ.offline-fake-key_0123456789'
 
-NINE = [
-    (1, 'موفنبيك برج هاجر مكة', 'Mövenpick Hotel & Residences Hajar Tower Makkah', 'فنادق'),
-    (2, 'زمزم بولمان مكة', 'Pullman ZamZam Makkah', 'فنادق'),
-    (3, 'فندق ساعة مكة فيرمونت', 'Makkah Clock Royal Tower, A Fairmont Hotel', 'فنادق'),
-    (4, 'سويس أوتيل المقام مكة', 'Swissôtel Al Maqam Makkah', 'فنادق'),
-    (5, 'رافلز مكة بالاس', 'Raffles Makkah Palace', 'فنادق'),
+BASE_PLACES = [  # the four places that were not hotels (hotels were removed for good in week 11)
     (6, 'المسجد الحرام', 'Masjid al-Haram', 'دينية'),
     (7, 'غار حراء', 'Hira Cave', 'تاريخية'),
     (8, 'جبل النور', 'Jabal Al-Nour', 'طبيعية'),
     (9, 'جبل ثور', 'Jabal Thawr', 'طبيعية'),
 ]
 PLACES = [dict(id=i, name=ar, name_en=en, category=category, latitude=21.4, longitude=39.8)
-          for i, ar, en, category in NINE]
+          for i, ar, en, category in BASE_PLACES]
 
 
 class NameMatchingTests(unittest.TestCase):
@@ -36,7 +31,7 @@ class NameMatchingTests(unittest.TestCase):
         return block['name_match'], ids
 
     def test_each_current_place_matches_only_itself_by_either_name(self):
-        for place_id, name_ar, name_en, _ in NINE:
+        for place_id, name_ar, name_en, _ in BASE_PLACES:
             with self.subTest(place=place_id):
                 self.assertEqual(self.match(name_ar=name_ar), ('exact', [place_id]))
                 self.assertEqual(self.match(name_en=name_en), ('exact', [place_id]))
@@ -47,9 +42,7 @@ class NameMatchingTests(unittest.TestCase):
             ('', 'Al-Masjid al-Haram', 6), ('', 'The Masjid al-Haram', 6), ('', "Masjid al Haram", 6),
             ('', 'Masjid Al‐Haram', 6),  # Unicode hyphen
             ('غار حِراء', '', 7), ('جبل النّور', '', 8), ('', 'Jabal al Nour', 8), ('', 'Jabal Al-Nour', 8),
-            ('', 'Movenpick Hotel and Residences Hajar Tower Makkah', 1),
-            ('', 'Swissotel Al Maqam Makkah', 4), ('سويس اوتيل المقام مكه', '', 4),
-            ('رافلز مكه بالاس', '', 5), ('', 'raffles makkah palace', 5), ('جبل ثور', '', 9),
+            ('جبل ثور', '', 9), ('', 'Jabal Thawr', 9),
         ]
         for name_ar, name_en, place_id in cases:
             with self.subTest(ar=name_ar, en=name_en):

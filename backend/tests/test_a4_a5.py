@@ -167,26 +167,26 @@ class LimiterTests(unittest.TestCase):
         self.assertEqual(results.count(0), 6)
 
 
-class HotelPlaceholderTests(unittest.TestCase):
+class PlaceholderImageTests(unittest.TestCase):
     def test_placeholder_is_served_flagged_and_real_photos_are_not(self):
         import tempfile
         from pathlib import Path
         from flask import Flask
         from public_images import configure_images
         with tempfile.TemporaryDirectory() as d:
-            for name in ('placeholder_hotel.png', 'masjid_haram.png'):
+            for name in ('placeholder_landmark.png', 'masjid_haram.png'):
                 (Path(d) / name).write_bytes(b'\x89PNG\r\n\x1a\n')
             app = Flask(__name__)
             image_url = configure_images(app, Path(d), 'https://example.test')
-            value = 'assets/images/places/placeholder_hotel.png'
-            self.assertEqual(image_url(value), 'https://example.test/media/places/placeholder_hotel.png')
+            value = 'assets/images/places/placeholder_landmark.png'
+            self.assertEqual(image_url(value), 'https://example.test/media/places/placeholder_landmark.png')
             self.assertTrue(image_url.is_placeholder(value))
             self.assertFalse(image_url.is_placeholder('assets/images/places/masjid_haram.png'))
             self.assertFalse(image_url.is_placeholder(''))
             self.assertFalse(image_url.is_placeholder(None))
             self.assertFalse(image_url.is_placeholder('assets/images/places/placeholder_missing.png'))
-            self.assertFalse(image_url.is_placeholder('https://evil.test/placeholder_hotel.png'))
+            self.assertFalse(image_url.is_placeholder('https://evil.test/placeholder_landmark.png'))
             client = app.test_client()
-            response = client.get('/media/places/placeholder_hotel.png')
+            response = client.get('/media/places/placeholder_landmark.png')
             self.assertEqual(response.status_code, 200)
             self.assertEqual(client.get('/media/places/placeholder_missing.png').status_code, 404)

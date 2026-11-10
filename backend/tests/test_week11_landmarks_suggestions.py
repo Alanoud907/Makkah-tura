@@ -1,4 +1,4 @@
-"""Week 11: landmark categories, hotels off the landmark map, «اقترح معلمًا» with admin review.
+"""Week 11: landmark categories (no hotels: removed for good), «اقترح معلمًا» with admin review.
 
 Real SQL from landmark_catalog.py / place_suggestions.py runs on transactional in-memory SQLite
 (only MySQL placeholders, FOR UPDATE and NOW() are adapted), like test_place_reviews.py.
@@ -49,7 +49,6 @@ class Store:
             INSERT INTO users VALUES (2,'أخرى','u2@example.test','visitor','user','2026-01-01');
             INSERT INTO users VALUES (3,'مشرفة','admin@example.test','visitor','admin','2026-01-01');
             INSERT INTO places (id,name,name_en,description,category,latitude,longitude) VALUES
-              (1,'موفنبيك برج هاجر مكة','Mövenpick Hotel & Residences Hajar Tower Makkah','فندق','فنادق',21.4191140,39.8246080),
               (6,'المسجد الحرام','Masjid al-Haram','مسجد','دينية',21.4245589,39.8248709),
               (7,'غار حراء','Hira Cave','غار','تاريخية',21.4573709,39.8591955),
               (8,'جبل النور','Jabal Al-Nour','جبل','طبيعية',21.4577836,39.8597322);
@@ -59,11 +58,11 @@ class Store:
                 ALTER TABLE places ADD COLUMN recognition_enabled INTEGER NOT NULL DEFAULT 1;
                 CREATE TABLE place_categories (category_key TEXT PRIMARY KEY, name_ar TEXT, name_en TEXT, show_on_landmark_map INTEGER, sort_order INTEGER);
                 INSERT INTO place_categories VALUES ('historical','','',1,1),('mosques','','',1,2),('museums_culture','','',1,3),
-                    ('markets','','',1,4),('sacred_sites','','',1,5),('hotels','','',0,90);
+                    ('markets','','',1,4),('sacred_sites','','',1,5);
                 CREATE TABLE place_category_links (place_id INTEGER NOT NULL REFERENCES places(id) ON DELETE CASCADE,
                     category_key TEXT NOT NULL REFERENCES place_categories(category_key), is_primary INTEGER NOT NULL DEFAULT 0,
                     PRIMARY KEY (place_id, category_key));
-                INSERT INTO place_category_links VALUES (1,'hotels',1),(6,'mosques',1),(6,'sacred_sites',0),(7,'historical',1),(8,'historical',1);
+                INSERT INTO place_category_links VALUES (6,'mosques',1),(6,'sacred_sites',0),(7,'historical',1),(8,'historical',1);
                 CREATE TABLE place_relations (place_id INTEGER, related_place_id INTEGER, relation TEXT, PRIMARY KEY (place_id, related_place_id));
                 INSERT INTO place_relations VALUES (7,8,'located_on');
                 CREATE TABLE place_suggestions (
@@ -167,23 +166,23 @@ class Base(unittest.TestCase):
 
 
 class CategoryTests(Base):
-    def test_legacy_mapping_mountains_are_historical_hotels_separate(self):
+    def test_legacy_mapping_mountains_are_historical_and_hotels_are_gone(self):
         self.assertEqual(LC.legacy_key('طبيعية'), 'historical')
         self.assertEqual(LC.legacy_key('تاريخية'), 'historical')
         self.assertEqual(LC.legacy_key('دينية'), 'mosques')
-        self.assertEqual(LC.legacy_key('فنادق'), 'hotels')
+        self.assertIsNone(LC.legacy_key('فنادق'))  # the hotels category was removed for good
         self.assertEqual(LC.legacy_key('أسواق'), 'markets')
-        self.assertNotIn('hotels', LC.LANDMARK_KEYS)
+        self.assertNotIn('hotels', LC.CATEGORY_KEYS)
         self.assertEqual({c['key'] for c in LC.categories_payload()},
-                         {'historical', 'mosques', 'museums_culture', 'markets', 'sacred_sites', 'hotels'})
+                         {'historical', 'mosques', 'museums_culture', 'markets', 'sacred_sites'})
 
-    def test_places_default_unchanged_landmarks_scope_hides_hotels_without_deleting(self):
+    def test_places_default_and_landmarks_scope_list_the_same_landmarks(self):
         everything = self.public_names()
-        self.assertEqual(len(everything), 4)  # backward compatible: hotels still listed by default
+        self.assertEqual(len(everything), 3)
         landmarks = self.public_names('?scope=landmarks')
-        self.assertNotIn('موفنبيك برج هاجر مكة', landmarks)
         self.assertEqual(set(landmarks), {'المسجد الحرام', 'غار حراء', 'جبل النور'})
-        self.assertEqual(self.store.db.execute('SELECT COUNT(*) FROM places').fetchone()[0], 4)
+        self.assertEqual(set(everything), set(landmarks))
+        self.assertEqual(self.store.db.execute('SELECT COUNT(*) FROM places').fetchone()[0], 3)
 
     def test_multi_category_without_duplicate_rows_and_category_filter(self):
         places = {p['id']: p for p in self.client.get('/places').get_json()['places']}
@@ -191,8 +190,8 @@ class CategoryTests(Base):
         self.assertEqual(places[6]['categories'], ['mosques', 'sacred_sites'])
         self.assertEqual(self.public_names('?category=sacred_sites'), ['المسجد الحرام'])
         self.assertEqual(set(self.public_names('?category=historical')), {'غار حراء', 'جبل النور'})
-        self.assertFalse(places[1]['show_on_landmark_map'])
         self.assertTrue(places[8]['show_on_landmark_map'])
+        self.assertNotIn('hotels', {k for p in places.values() for k in p['categories']})
 
     def test_hira_and_nour_are_related_not_merged(self):
         places = {p['id']: p for p in self.client.get('/places').get_json()['places']}
@@ -200,7 +199,7 @@ class CategoryTests(Base):
         self.assertEqual(places[8]['related_places'], [{'id': 7, 'relation': 'contains'}])
 
     def test_invalid_filters_are_rejected(self):
-        for query in ('?scope=everything', '?category=hotelz'):
+        for query in ('?scope=everything', '?category=hotelz', '?category=hotels'):
             self.assertEqual(self.client.get('/places' + query).status_code, 400)
 
     def test_google_maps_link_and_rating_source_are_separate(self):
@@ -222,8 +221,8 @@ class BeforeMigrationTests(Base):
     def test_public_list_works_from_legacy_column(self):
         places = {p['id']: p for p in self.client.get('/places').get_json()['places']}
         self.assertEqual(places[8]['category_key'], 'historical')
-        self.assertEqual(places[1]['category_key'], 'hotels')
-        self.assertNotIn('موفنبيك برج هاجر مكة', self.public_names('?scope=landmarks'))
+        self.assertEqual(sorted(places), [6, 7, 8])
+        self.assertNotIn('hotels', {p['category_key'] for p in places.values()})
         self.assertEqual(places[7]['related_places'], [])
 
     def test_suggestions_report_feature_unavailable(self):
@@ -391,7 +390,7 @@ class LegacyContractTests(Base):
         legacy = evidence['places'][0]
         current = self.client.get('/places').get_json()['places']
         self.assertEqual([p['id'] for p in current], sorted(p['id'] for p in current))  # same ordering
-        self.assertIn(1, [p['id'] for p in current])  # hotels still listed by default for old clients
+        self.assertIn(6, [p['id'] for p in current])  # the default list keeps every landmark for old clients
         for place in current:
             missing = set(legacy) - set(place)
             self.assertFalse(missing, missing)
