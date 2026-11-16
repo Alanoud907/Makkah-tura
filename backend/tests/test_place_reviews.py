@@ -231,8 +231,13 @@ class PlaceReviewTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         payload = response.get_json()
         self.assert_summary(payload, 3.67, 3)
-        self.assertEqual(payload['user_review']['user_id'], 2)
+        # Phase-1 privacy contract: the reviewer identity is never exposed.
+        self.assertEqual(set(payload['user_review']), {'id', 'rating', 'comment', 'created_at'})
+        self.assertNotIn('user_id', payload['user_review'])
+        self.assertNotIn('user_name', payload['user_review'])
         self.assertEqual(payload['user_review']['rating'], 4.0)
+        self.assertEqual(self.store.db.execute(
+            'SELECT user_id FROM place_reviews WHERE id=?', (payload['user_review']['id'],)).fetchone()[0], 2)
         listing = self.client.get('/places').get_json()['places']
         self.assert_summary({'success': True, **listing[0]}, 3.67, 3)
         self.assert_summary({'success': True, **listing[1]}, 1.0, 1)
@@ -261,7 +266,8 @@ class PlaceReviewTests(unittest.TestCase):
         response = self.save(3, user_id=1)
         self.assertEqual(response.status_code, 200)
         self.assert_summary(response.get_json(), 3.0, 1)
-        self.assertEqual(response.get_json()['user_review']['user_id'], 1)
+        self.assertNotIn('user_id', response.get_json()['user_review'])
+        self.assertEqual(response.get_json()['user_review']['rating'], 3.0)
         self.assertEqual(self.store.count(), 1)
         self.assertEqual(self.store.commits, 2)
         self.assertEqual(sum('AVG(RATING)' in s for s in self.store.statements), 2)
@@ -271,7 +277,10 @@ class PlaceReviewTests(unittest.TestCase):
             '/places/1/reviews', headers=self.headers(1),
             json={'rating': 4, 'user_id': 2, 'comment': 'Test'})
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.get_json()['user_review']['user_id'], 1)
+        self.assertNotIn('user_id', response.get_json()['user_review'])
+        # The server-side owner is the token's user (1), never the body's user_id (2).
+        rows = self.store.db.execute('SELECT user_id FROM place_reviews').fetchall()
+        self.assertEqual([row[0] for row in rows], [1])
 
     def test_admin_delete_recalculates_and_delete_last_returns_zero(self):
         self.store.seed(1, 5)
