@@ -919,7 +919,8 @@ def forgot_password():
         return jsonify({
             "success": True,
             "message":
-                "تم إرسال رمز التحقق",
+                "إذا كان البريد الإلكتروني مسجلًا، "
+                "فسيتم إرسال رمز التحقق إليه",
         }), 200
 
     except Exception as e:
@@ -991,6 +992,8 @@ def verify_reset_code():
         reset = cursor.fetchone()
 
         if not reset:
+            # عمل تجزئة مماثل حتى لا يختلف الزمن بين حساب موجود وغير موجود.
+            _hash_reset_value(code)
             cursor.close()
 
             connection.close()
@@ -998,7 +1001,7 @@ def verify_reset_code():
             return jsonify({
                 "success": False,
                 "error":
-                    "لا يوجد طلب استعادة نشط",
+                    "رمز التحقق غير صحيح أو منتهي الصلاحية",
             }), 400
 
         # -------------------------------------------------
@@ -1016,8 +1019,8 @@ def verify_reset_code():
             return jsonify({
                 "success": False,
                 "error":
-                    "رمز التحقق منتهي الصلاحية",
-            }), 410
+                    "رمز التحقق غير صحيح أو منتهي الصلاحية",
+            }), 400
 
         # -------------------------------------------------
         # المحاولات
@@ -1034,8 +1037,8 @@ def verify_reset_code():
             return jsonify({
                 "success": False,
                 "error":
-                    "تم تجاوز عدد المحاولات المسموح بها",
-            }), 429
+                    "رمز التحقق غير صحيح أو منتهي الصلاحية",
+            }), 400
 
         # -------------------------------------------------
         # تم التحقق سابقًا
@@ -1049,7 +1052,7 @@ def verify_reset_code():
             return jsonify({
                 "success": False,
                 "error":
-                    "تم التحقق من هذا الرمز مسبقًا",
+                    "رمز التحقق غير صحيح أو منتهي الصلاحية",
             }), 400
 
         # -------------------------------------------------
@@ -1087,7 +1090,7 @@ def verify_reset_code():
             return jsonify({
                 "success": False,
                 "error":
-                    "رمز التحقق غير صحيح",
+                    "رمز التحقق غير صحيح أو منتهي الصلاحية",
             }), 400
 
         # -------------------------------------------------
@@ -1234,7 +1237,7 @@ def reset_password():
             return jsonify({
                 "success": False,
                 "error":
-                    "جلسة استعادة كلمة المرور غير صالحة",
+                    "رمز الاستعادة غير صالح أو منتهي الصلاحية",
             }), 400
 
         if reset["used_at"] is not None:
@@ -1245,7 +1248,7 @@ def reset_password():
             return jsonify({
                 "success": False,
                 "error":
-                    "رمز الاستعادة مستخدم مسبقًا",
+                    "رمز الاستعادة غير صالح أو منتهي الصلاحية",
             }), 400
 
         if (
@@ -1259,8 +1262,8 @@ def reset_password():
             return jsonify({
                 "success": False,
                 "error":
-                    "انتهت صلاحية طلب استعادة كلمة المرور",
-            }), 410
+                    "رمز الاستعادة غير صالح أو منتهي الصلاحية",
+            }), 400
 
         if not reset["reset_token_hash"]:
             cursor.close()
@@ -1270,7 +1273,7 @@ def reset_password():
             return jsonify({
                 "success": False,
                 "error":
-                    "جلسة الاستعادة غير مكتملة",
+                    "رمز الاستعادة غير صالح أو منتهي الصلاحية",
             }), 400
 
         if not secrets.compare_digest(
@@ -1286,7 +1289,7 @@ def reset_password():
             return jsonify({
                 "success": False,
                 "error":
-                    "رمز الاستعادة غير صالح",
+                    "رمز الاستعادة غير صالح أو منتهي الصلاحية",
             }), 400
 
         # -------------------------------------------------
