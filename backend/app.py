@@ -225,7 +225,7 @@ def _read_admin_user():
     user, error = _read_auth_user(optional=False)
     if error is not None:
         return None, error
-    if str(user.get("role") or "user").lower() != "admin":
+    if str(user.get("role") or "user").strip().lower() != "admin":  # نفس توحيد مسارات المستخدم
         return None, (
             jsonify({"success": False, "error": "غير مصرح لك بالدخول إلى لوحة الإدارة"}),
             403,
@@ -790,9 +790,11 @@ def forgot_password():
             dictionary=True
         )
 
+        # نختار البريد المخزَّن أيضًا: المطابقة في القاعدة (utf8mb4_unicode_ci) تتجاهل
+        # النبرات والحالة والحروف الصفرية العرض، فلا نرسل الرمز لما كتبه الطالب.
         cursor.execute(
             """
-            SELECT id
+            SELECT id, email
             FROM users
             WHERE email = %s
             """,
@@ -902,14 +904,15 @@ def forgot_password():
             or not SMTP_PASSWORD
             or not SMTP_FROM
         ):
+            # لا نكشف تفاصيل الإعدادات للعميل.
             return jsonify({
                 "success": False,
-                "error":
-                    "إعدادات SMTP غير موجودة في .env",
+                "error": SERVER_ERROR,
             }), 500
 
+        # الإرسال إلى البريد المخزَّن في القاعدة لا إلى النص الذي أدخله الطالب.
         _send_password_reset_email(
-            email,
+            user["email"],
             code,
         )
 
@@ -1167,11 +1170,12 @@ def reset_password():
             .strip()
         )
 
+        new_password = data.get("new_password", "")
+        # نقصّ المسافات كما في التسجيل والدخول (غير النص يُعامل كفارغ).
         new_password = (
-            data.get(
-                "new_password",
-                "",
-            )
+            new_password.strip()
+            if isinstance(new_password, str)
+            else ""
         )
 
         if (
@@ -1394,8 +1398,9 @@ def update_user(user_id):
 
         name = data.get("name")
         email = data.get("email")
-        current_password = str(data.get("current_password") or "")
-        new_password = str(data.get("new_password") or "")
+        # نقصّ كلمات المرور بما يطابق التسجيل والدخول.
+        current_password = str(data.get("current_password") or "").strip()
+        new_password = str(data.get("new_password") or "").strip()
 
         updated_name = (
             name.strip()
