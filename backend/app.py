@@ -49,6 +49,7 @@ from dotenv import load_dotenv
 from google import genai
 from PIL import Image
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
+from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.security import (
     check_password_hash,
     generate_password_hash,
@@ -1870,6 +1871,12 @@ def save_place_review(place_id):
 
         comment = (raw_comment or "").strip()
 
+        # حرف surrogate منفرد (مثل \ud800) صالح في JSON لكن لا يمكن ترميزه UTF-8: 400 بدل 500 عند الإدخال.
+        try:
+            comment.encode("utf-8")
+        except UnicodeEncodeError:
+            return jsonify({"success": False, "error": "بيانات التقييم غير صحيحة"}), 400
+
         if len(comment) > 1000:
             return jsonify({"success": False, "error": "التعليق طويل جدًا"}), 400
 
@@ -1902,6 +1909,9 @@ def save_place_review(place_id):
 
         payload["message"] = "تم حفظ تقييمك بنجاح"
         return jsonify(payload), 200
+
+    except RequestEntityTooLarge:
+        raise  # يعالجه errorhandler(413) الموجود: 413 بدل 500
 
     except Exception as e:
         if connection is not None:

@@ -227,3 +227,19 @@ class ReviewRatingValidationRealDBTests(unittest.TestCase):
         self.assertEqual(self.client.post(f'/places/{PLACE_ID}/reviews', json={'rating': 5}).status_code, 401)
         self.assertEqual(self.client.post(f'/places/{PLACE_ID}/reviews', json={'rating': 99}).status_code, 401)  # auth first
         self.assertEqual(self.client.post('/places/999999/reviews', headers=self.auth('a'), json={'rating': 5}).status_code, 404)
+
+    # ---- failure paths that used to answer 500 ---------------------------------------------------------
+    def test_lone_surrogate_comment_is_a_400_not_a_500(self):
+        before = self.rows('a')
+        for text in ('{"rating": 4, "comment": "\\ud800"}', '{"rating": 4, "comment": "x\\udfffy"}'):
+            with self.subTest(body=text):
+                response = self.raw(text)
+                self.assertEqual(response.status_code, 400, response.get_data(as_text=True))
+                self.assertFalse(response.get_json()['success'])
+        self.assertEqual(self.raw('{"rating": 4, "comment": "\\ud83d\\ude00"}').status_code, 200)  # a valid pair (emoji)
+
+    def test_body_over_the_size_limit_is_413_not_500(self):
+        limit = APP.app.config['MAX_CONTENT_LENGTH']
+        response = self.raw('{"rating": 4, "comment": "' + 'x' * (limit + 10) + '"}')
+        self.assertEqual(response.status_code, 413, response.get_data(as_text=True)[:200])
+        self.assertEqual(self.rows('a'), [])
