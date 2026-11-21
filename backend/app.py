@@ -232,8 +232,10 @@ def _read_auth_user(optional=False):
                 (user_id,),
             )
             stored = cursor.fetchone() or {}
+            # المقارنة بالبايتات: compare_digest على نص غير ASCII يرفع TypeError.
             token_ok = isinstance(claim, str) and secrets.compare_digest(
-                claim, _password_version(stored.get("password_hash"))
+                claim.encode("utf-8", "surrogatepass"),
+                _password_version(stored.get("password_hash")).encode("ascii"),
             )
         if not token_ok:
             if optional:
@@ -253,6 +255,15 @@ def _read_auth_user(optional=False):
 _TIMING_EQUALISER_HASH = generate_password_hash("timing-equaliser-not-a-real-password")
 
 
+def _utf8_safe(text):
+    """False لنص فيه surrogate منفرد (صالح في JSON لكنه لا يُرمَّز UTF-8 فيسقط لاحقًا بـ500)."""
+    try:
+        text.encode("utf-8")
+        return True
+    except UnicodeEncodeError:
+        return False
+
+
 def _json_body():
     """جسم JSON ككائن فقط؛ أي شيء آخر (قائمة، نص، JSON تالف) يُعامل كجسم فارغ فتردّ المسارات 400 لا 500."""
     data = request.get_json(silent=True)
@@ -262,7 +273,9 @@ def _json_body():
 def _text_field(data, key):
     """نص مقصوص، أو "" إن لم يكن الحقل نصًا (بدل AttributeError ثم 500)."""
     value = data.get(key, "")
-    return value.strip() if isinstance(value, str) else ""
+    if not isinstance(value, str) or not _utf8_safe(value):
+        return ""
+    return value.strip()
 
 
 # حدود تطابق أعمدة القاعدة (users.name varchar(100) وusers.email varchar(150)) وصيغة بريد أساسية.
@@ -1425,7 +1438,7 @@ def update_user(user_id):
                 "error": "غير مصرح لك بتعديل هذا الحساب",
             }), 403
 
-        data = request.get_json(silent=True) or {}
+        data = _json_body()
         if not data:
             return jsonify({
                 "success": False,
@@ -1468,6 +1481,20 @@ def update_user(user_id):
             return jsonify({"success": False, "error": "الاسم مطلوب"}), 400
         if not updated_email:
             return jsonify({"success": False, "error": "البريد الإلكتروني مطلوب"}), 400
+
+        if len(updated_name) > MAX_NAME_LENGTH or len(updated_email) > MAX_EMAIL_LENGTH:
+            return jsonify({"success": False, "error": "الاسم أو البريد الإلكتروني طويل جدًا"}), 400
+
+        if not all(
+            _utf8_safe(str(value))
+            for value in (
+                updated_name,
+                updated_email,
+                data.get("current_password") or "",
+                data.get("new_password") or "",
+            )
+        ):
+            return jsonify({"success": False, "error": "بيانات الحساب غير صحيحة"}), 400
 
         cursor.execute(
             """

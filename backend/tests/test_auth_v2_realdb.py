@@ -255,6 +255,30 @@ class AuthV2RealDBTests(unittest.TestCase):
             with self.subTest(raw=raw):
                 self.assertEqual(self.client.post('/login', data=raw, content_type='application/json').status_code, 400)
 
+    # ---- low findings from the independent review (L1, L2, L3) -------------
+    def test_profile_update_rejects_non_object_bodies_and_over_long_fields_with_400(self):
+        token = self.login('a'); h = {'Authorization': 'Bearer ' + token}
+        url = f'/users/{self.users["a"]}'
+        for raw in ('[1]', '"x"', '4', 'null'):
+            with self.subTest(raw=raw):
+                self.assertEqual(self.client.put(url, headers=h, data=raw, content_type='application/json').status_code, 400)
+        for body in ({'name': 'ن' * 101, 'email': self.emails['a']}, {'name': 'اسم', 'email': 'a' * 150 + '@x.com'}):
+            with self.subTest(body=str(body)[:20]):
+                self.assertEqual(self.client.put(url, headers=h, json=body).status_code, 400)
+        ok = self.client.put(url, headers=h, json={'name': 'ن' * 100, 'email': self.emails['a']})
+        self.assertEqual(ok.status_code, 200, ok.get_data(as_text=True))
+
+    def test_a_lone_surrogate_in_the_email_is_a_400_not_a_500(self):
+        for path in ('/login', '/forgot-password', '/register', '/verify-reset-code'):
+            with self.subTest(path=path):
+                raw = '{"email": "x\\ud800@auth-v2.example.com", "password": "abcdefg", "name": "n", "code": "123456"}'
+                self.assertEqual(self.client.post(path, data=raw, content_type='application/json').status_code, 400)
+
+    def test_a_non_ascii_pv_claim_is_a_401_not_a_500(self):
+        for claim in ('é' * 16, '\u0627' * 16):   # a lone surrogate cannot even be signed by itsdangerous
+            with self.subTest(claim=claim.encode('unicode_escape')[:12]):
+                self.assertEqual(self.me(APP._auth_serializer.dumps({'user_id': self.users['a'], 'pv': claim})), 401)
+
 
 if __name__ == '__main__':
     unittest.main()
