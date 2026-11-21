@@ -324,7 +324,7 @@ class PlaceReviewTests(unittest.TestCase):
         self.assertIsNone(response.get_json()['user_review'])
 
     def test_invalid_rating_and_long_comment_do_not_write(self):
-        for value in [None, '', 'bad', 0, 6, float('nan'), float('inf')]:
+        for value in [None, '', 'bad', 0, 6, float('nan'), float('inf'), True, False, '4', 4.5, [], {}]:
             with self.subTest(value=value):
                 self.assertEqual(self.save(value).status_code, 400)
         self.assertEqual(self.save(3, comment='x' * 1001).status_code, 400)

@@ -229,7 +229,38 @@ class ReviewSecurityReleaseTests(unittest.TestCase):
         self.assertEqual(set(payload), ENVELOPE_KEYS | {'message'})
         self.assertIs(payload['success'], True)
 
-    # ---- ownership ----------------------------------------------------------
+    # ---- rating validation ----------------------------------------------
+
+    def test_rating_4_point_0_is_accepted_and_stored_as_integer_4(self):
+        for value in (4.0, 4):
+            self.db.inserts.clear()
+            response = self.post(value)
+            self.assertEqual(response.status_code, 200, value)
+            self.assertEqual(len(self.db.inserts), 1)
+            user_id, place_id, stored, comment = self.db.inserts[0]
+            self.assertEqual((user_id, place_id, stored), (7, 1, 4))
+            self.assertIs(type(stored), int)
+        self.assertEqual(self.db.commits, 2)
+
+    def test_invalid_ratings_get_400_and_nothing_is_written(self):
+        for value in (4.5, True, False, '4', 0, 6, None, [], {}, float('nan'), float('inf')):
+            with self.subTest(value=repr(value)):
+                response = self.post(value)
+                self.assertEqual(response.status_code, 400)
+                self.assertFalse(response.get_json()['success'])
+        self.assertEqual(self.db.inserts, [])
+        self.assertEqual(self.db.commits, 0)
+
+    def test_body_must_be_an_object_and_comment_a_string(self):
+        for body in ([4], '4', 4, None):
+            with self.subTest(body=repr(body)):
+                response = self.client.post('/places/1/reviews', headers=self.headers(),
+                                            data=json.dumps(body), content_type='application/json')
+                self.assertEqual(response.status_code, 400)
+        response = self.client.post('/places/1/reviews', headers=self.headers(),
+                                    json={'rating': 4, 'comment': 12})
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.db.inserts, [])
 
     def test_owner_is_the_token_user_never_the_body(self):
         self.post(4, user_id=9, user_name='someone else')

@@ -1844,16 +1844,31 @@ def save_place_review(place_id):
         if auth_error is not None:
             return auth_error
 
-        data = request.get_json(silent=True) or {}
-        try:
-            rating_value = float(data.get("rating"))
-        except (TypeError, ValueError):
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
             return jsonify({"success": False, "error": "بيانات التقييم غير صحيحة"}), 400
 
-        comment = str(data.get("comment") or "").strip()
+        # تحقق صارم: رقم حقيقي (ليس bool ولا نصًا) صحيح القيمة من 1 إلى 5.
+        raw_rating = data.get("rating")
+        if isinstance(raw_rating, bool) or not isinstance(raw_rating, (int, float)):
+            return jsonify({"success": False, "error": "بيانات التقييم غير صحيحة"}), 400
 
-        if not math.isfinite(rating_value) or rating_value < 1 or rating_value > 5:
+        if isinstance(raw_rating, float) and not math.isfinite(raw_rating):
             return jsonify({"success": False, "error": "التقييم يجب أن يكون من 1 إلى 5"}), 400
+
+        if raw_rating < 1 or raw_rating > 5:
+            return jsonify({"success": False, "error": "التقييم يجب أن يكون من 1 إلى 5"}), 400
+
+        if raw_rating != int(raw_rating):
+            return jsonify({"success": False, "error": "التقييم يجب أن يكون رقمًا صحيحًا من 1 إلى 5"}), 400
+
+        rating_value = int(raw_rating)
+
+        raw_comment = data.get("comment")
+        if raw_comment is not None and not isinstance(raw_comment, str):
+            return jsonify({"success": False, "error": "بيانات التقييم غير صحيحة"}), 400
+
+        comment = (raw_comment or "").strip()
 
         if len(comment) > 1000:
             return jsonify({"success": False, "error": "التعليق طويل جدًا"}), 400
