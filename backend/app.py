@@ -1696,6 +1696,18 @@ def _serialize_review_row(row):
     return item
 
 
+# قائمة سماح صارمة لتقييمات المكان العامة: لا هوية (user_id/اسم/بريد) لأي مراجع.
+PUBLIC_REVIEW_FIELDS = ("id", "rating", "comment", "created_at")
+
+
+def _serialize_public_review_row(row):
+    """نفس تهيئة _serialize_review_row لكن بالحقول المسموحة فقط."""
+    item = _serialize_review_row(row)
+    if item is None:
+        return None
+    return {key: item.get(key) for key in PUBLIC_REVIEW_FIELDS}
+
+
 def _fetch_place_reviews_payload(cursor, place_id, current_user_id=None):
     # وجود المعلم أولًا.
     cursor.execute(
@@ -1712,8 +1724,6 @@ def _fetch_place_reviews_payload(cursor, place_id, current_user_id=None):
         """
         SELECT
             pr.id,
-            pr.user_id,
-            COALESCE(u.name, 'مستخدم') AS user_name,
             pr.rating,
             pr.comment,
             pr.created_at
@@ -1725,7 +1735,7 @@ def _fetch_place_reviews_payload(cursor, place_id, current_user_id=None):
         """,
         (place_id, current_user_id),
     )
-    reviews = [_serialize_review_row(row) for row in cursor.fetchall()]
+    reviews = [_serialize_public_review_row(row) for row in cursor.fetchall()]
 
     user_review = None
     if current_user_id is not None:
@@ -1733,8 +1743,6 @@ def _fetch_place_reviews_payload(cursor, place_id, current_user_id=None):
             """
             SELECT
                 pr.id,
-                pr.user_id,
-                COALESCE(u.name, 'مستخدم') AS user_name,
                 pr.rating,
                 pr.comment,
                 pr.created_at
@@ -1745,7 +1753,7 @@ def _fetch_place_reviews_payload(cursor, place_id, current_user_id=None):
             """,
             (place_id, current_user_id),
         )
-        user_review = _serialize_review_row(cursor.fetchone())
+        user_review = _serialize_public_review_row(cursor.fetchone())
 
     return {
         "success": True,
@@ -1777,6 +1785,15 @@ def _fetch_user_reviews(cursor, user_id):
         (user_id,),
     )
     return [_serialize_review_row(row) for row in cursor.fetchall()]
+
+
+@app.after_request
+def _review_responses_private_no_store(response):
+    """الرد يتغير بحسب الهوية (user_review): لا يُخزَّن في وسيط ولا متصفح مشترك."""
+    if request.endpoint in ("get_place_reviews", "save_place_review"):
+        response.headers["Cache-Control"] = "private, no-store"
+        response.vary.add("Authorization")
+    return response
 
 
 @app.route(

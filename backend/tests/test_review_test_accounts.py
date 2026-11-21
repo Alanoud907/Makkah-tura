@@ -38,7 +38,8 @@ class TestAccountReviewTests(unittest.TestCase):
         self.store.seed(9, 1)
         payload = self.client.get('/places/1/reviews').json
         self.assertEqual((payload['rating'], payload['review_count']), (4.0, 2))
-        self.assertEqual(sorted(r['user_id'] for r in payload['reviews']), [1, 2])
+        # الهوية لم تعد تُكشف؛ التقييمات المزروعة 5 و3 و1 (المحجوب) فنُثبت الإقصاء بالقيم.
+        self.assertEqual(sorted(r['rating'] for r in payload['reviews']), [3.0, 5.0])
         place = self.client.get('/places/1').json['place']
         self.assertEqual((place['rating'], place['review_count']), (4.0, 2))
         self.assertIsInstance(place['rating'], float)
@@ -48,7 +49,8 @@ class TestAccountReviewTests(unittest.TestCase):
         token = APP._create_auth_token(9)
         payload = self.client.get('/places/1/reviews', headers={'Authorization': 'Bearer ' + token}).json
         self.assertEqual(payload['user_review']['rating'], 4.0)
-        self.assertEqual([r['user_id'] for r in payload['reviews']], [9])
+        # صف المؤلف وحده يظهر له (بالقيمة 4.0 لا بالهوية التي لم تعد تُكشف).
+        self.assertEqual([r['rating'] for r in payload['reviews']], [4.0])
         self.assertEqual(payload['review_count'], 0)
 
 
