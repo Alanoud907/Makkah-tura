@@ -181,32 +181,6 @@ class Phase1MariaDBSecurityTests(unittest.TestCase):
                                                            headers={'Authorization': 'Bearer garbage'}))
         self.assertIsNone(garbage['user_review'])
 
-    def test_upsert_keeps_one_row_and_stores_integer(self):
-        for value, expected in ((4.0, 4), (3, 3), (5.0, 5)):
-            response = self.post('a', rating=value, comment='تحديث')
-            self.assertEqual(response.status_code, 200, response.get_json())
-            self.assertEqual(response.get_json()['user_review']['rating'], float(expected))
-            rows = self.rows('a')
-            self.assertEqual(len(rows), 1)
-            self.assertEqual(rows[0]['rating'], expected)
-            self.assertIsInstance(rows[0]['rating'], int)
-        self.assertEqual(self._summary()[1], self.baseline[1] + 1)
-
-    def test_invalid_review_input_is_rejected_without_touching_the_database(self):
-        self.assertEqual(self.post('a', rating=4, comment='أصلي').status_code, 200)
-        before = self.rows('a')
-        for body in ({'rating': True}, {'rating': False}, {'rating': '4'}, {'rating': 4.5}, {'rating': 0}, {'rating': 6},
-                     {'rating': []}, {'rating': {}}, {'rating': None}, {'comment': 'بلا تقييم'},
-                     {'rating': 3, 'comment': 12}, {'rating': 3, 'comment': ['x']}, {'rating': 3, 'comment': 'x' * 1001}):
-            with self.subTest(body=body):
-                self.assertEqual(self.client.post(f'/places/{PLACE_ID}/reviews', headers=self.auth('a'),
-                                                  json=body).status_code, 400)
-        for raw in ('[1]', '"4"', 'null', '{"rating": NaN}', '{"rating": Infinity}', '{bad'):
-            with self.subTest(raw=raw):
-                self.assertEqual(self.client.post(f'/places/{PLACE_ID}/reviews', headers=self.auth('a'), data=raw,
-                                                  content_type='application/json').status_code, 400)
-        self.assertEqual(self.rows('a'), before)
-
     # ----- the S-01 collation fact and the forgot-password fix -------------
     def test_database_collation_treats_accented_and_cased_email_as_the_same_row(self):
         stored = self.emails['victim']

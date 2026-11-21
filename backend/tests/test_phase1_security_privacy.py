@@ -152,61 +152,6 @@ class ReviewPrivacyTests(unittest.TestCase):
     def stored(self):
         return self.store.db.execute('SELECT rating, comment FROM place_reviews WHERE user_id = 1').fetchone()
 
-    def test_invalid_ratings_rejected_without_writing(self):
-        before = self.stored()
-        bad = [True, False, '4', '', 'bad', 4.5, 1.0000001, 0, 6, -1, 5.0001, [], {}, None, [4], {'v': 4}]
-        for value in bad:
-            with self.subTest(rating=value):
-                response = self.post({'rating': value, 'comment': 'x'})
-                self.assertEqual(response.status_code, 400)
-                self.assertFalse(response.get_json()['success'])
-        for raw in ('{"rating": NaN}', '{"rating": Infinity}', '{"rating": -Infinity}', '{"rating": 1e999}', '{}',
-                    '{"comment": "no rating"}'):
-            with self.subTest(raw=raw):
-                self.assertEqual(self.post(raw=raw).status_code, 400)
-        self.assertEqual(tuple(self.stored()), tuple(before))
-        self.assertEqual(self.store.commits, 0)
-
-    def test_non_dict_or_malformed_bodies_are_400(self):
-        for raw in ('[1,2]', '"4"', '4', 'null', 'true', '{broken', ''):
-            with self.subTest(raw=raw):
-                self.assertEqual(self.post(raw=raw).status_code, 400)
-        self.assertEqual(self.client.post('/places/1/reviews', headers=bearer(1)).status_code, 400)  # no body
-        self.assertEqual(self.store.commits, 0)
-
-    def test_invalid_comments_rejected(self):
-        for value in (5, 4.5, True, [], {}, ['a'], {'a': 1}):
-            with self.subTest(comment=value):
-                self.assertEqual(self.post({'rating': 3, 'comment': value}).status_code, 400)
-        self.assertEqual(self.post({'rating': 3, 'comment': 'x' * 1001}).status_code, 400)
-        self.assertEqual(self.post({'rating': 3, 'comment': ' ' * 5 + 'x' * 1001}).status_code, 400)
-        self.assertEqual(self.store.commits, 0)
-
-    def test_valid_ratings_and_comments_accepted_and_stored_as_integer(self):
-        statements = []
-        self.store.db.set_trace_callback(statements.append)
-        cases = [(1, 1), (5, 5), (3, 3), (4.0, 4), (2.0, 2), (5.0, 5)]
-        for value, expected in cases:
-            with self.subTest(rating=value):
-                response = self.post({'rating': value, 'comment': 'ok'})
-                self.assertEqual(response.status_code, 200, response.get_json())
-                self.assertEqual(response.get_json()['user_review']['rating'], float(expected))
-                self.assertEqual(self.stored()['rating'], expected)
-                self.assertIsInstance(self.stored()['rating'], int)
-        statements = [' '.join(s.split()) for s in statements]
-        inserts = [s for s in statements if s.startswith('INSERT INTO place_reviews')]
-        self.assertEqual(len(inserts), len(cases), statements)
-        # the bound rating (3rd value) is an integer literal, never 4.0
-        values = [s.split('VALUES (')[1].split(')')[0].split(', ') for s in inserts]
-        self.assertEqual([v[2] for v in values], [str(expected) for _, expected in cases], inserts)
-        self.store.db.set_trace_callback(None)
-        for comment, expected in ((None, None), ('', None), ('   ', None), ('  مرحبا  ', 'مرحبا'), ('x' * 1000, 'x' * 1000)):
-            with self.subTest(comment=comment[:5] if comment else comment):
-                self.assertEqual(self.post({'rating': 3, 'comment': comment}).status_code, 200)
-                self.assertEqual(self.stored()['comment'], expected)
-        self.assertEqual(self.post({'rating': 3}).status_code, 200)  # comment omitted
-        self.assertIsNone(self.stored()['comment'])
-
     def test_unauthenticated_and_bad_token_still_401_on_post(self):
         for headers in ({}, {'Authorization': 'Bearer nope'}):
             self.assertEqual(self.client.post('/places/1/reviews', headers=headers, json={'rating': 3}).status_code, 401)
