@@ -129,7 +129,17 @@ _auth_serializer = URLSafeTimedSerializer(
 
 # رموز صدرت قبل هذا الإصدار لا تحمل مطالبة pv: تبقى صالحة فترة انتقالية (حتى انتهائها بعد 7 أيام)
 # ثم يُنصح بضبط AUTH_ACCEPT_LEGACY_TOKENS=false لإنهاء قبولها فورًا.
-AUTH_ACCEPT_LEGACY_TOKENS = os.getenv("AUTH_ACCEPT_LEGACY_TOKENS", "true").strip().lower() != "false"
+def _parse_bool_flag(value, default):
+    """علم بيئي يفشل «مغلقًا»: كل كتابة معتادة لـ off (false/0/no/off بأي حالة) تعني تعطيلًا؛ الفارغ/غير المعروف يعني الافتراضي."""
+    text = str(value if value is not None else "").strip().lower()
+    if text in ("0", "false", "no", "off"):
+        return False
+    if text in ("1", "true", "yes", "on"):
+        return True
+    return default
+
+
+AUTH_ACCEPT_LEGACY_TOKENS = _parse_bool_flag(os.getenv("AUTH_ACCEPT_LEGACY_TOKENS"), True)
 
 
 def _password_version(password_hash):
@@ -279,7 +289,7 @@ def _text_field(data, key):
 
 
 # حدود تطابق أعمدة القاعدة (users.name varchar(100) وusers.email varchar(150)) وصيغة بريد أساسية.
-_EMAIL_SHAPE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$")
+_EMAIL_SHAPE = re.compile(r"^[^@\s\x00-\x1f\x7f]+@[^@\s\x00-\x1f\x7f]+\.[^@\s\x00-\x1f\x7f]{2,}$")
 MAX_NAME_LENGTH = 100
 MAX_EMAIL_LENGTH = 150
 MAX_PASSWORD_LENGTH = 128
@@ -1484,6 +1494,13 @@ def update_user(user_id):
 
         if len(updated_name) > MAX_NAME_LENGTH or len(updated_email) > MAX_EMAIL_LENGTH:
             return jsonify({"success": False, "error": "الاسم أو البريد الإلكتروني طويل جدًا"}), 400
+
+        # صيغة البريد تُفحص فقط عند تغييره فعلًا (صفوف قديمة بعناوين غير معتادة تبقى قابلة لحفظ الاسم).
+        if updated_email != str(user["email"] or "").strip().lower() and not _EMAIL_SHAPE.match(updated_email):
+            return jsonify({"success": False, "error": "البريد الإلكتروني غير صالح"}), 400
+
+        if len(str(data.get("new_password") or "").strip()) > MAX_PASSWORD_LENGTH:
+            return jsonify({"success": False, "error": "كلمة المرور طويلة جدًا"}), 400
 
         if not all(
             _utf8_safe(str(value))

@@ -279,6 +279,31 @@ class AuthV2RealDBTests(unittest.TestCase):
             with self.subTest(claim=claim.encode('unicode_escape')[:12]):
                 self.assertEqual(self.me(APP._auth_serializer.dumps({'user_id': self.users['a'], 'pv': claim})), 401)
 
+    # ---- hardening found while checking the legacy-token flag (fail-closed) --------------------------
+    def test_legacy_flag_is_fail_closed_for_every_common_spelling_of_off(self):
+        for value in ('false', 'False', 'FALSE', ' false ', '0', 'no', 'No', 'off', 'OFF'):
+            with self.subTest(value=value):
+                self.assertFalse(APP._parse_bool_flag(value, True))
+        for value in ('true', 'True', '1', 'yes', 'on', '', None):
+            with self.subTest(value=value):
+                self.assertTrue(APP._parse_bool_flag(value, True))
+        self.assertTrue(APP.AUTH_ACCEPT_LEGACY_TOKENS)            # default stays "accept" for the transition
+
+    def test_profile_update_applies_the_registration_limits_to_a_changed_email_and_to_passwords(self):
+        h = {'Authorization': 'Bearer ' + self.login('a')}
+        url = f'/users/{self.users["a"]}'
+        for email in ('noshape', 'a@b', 'x y@z.com', 'a\x00b@z.com', 'a\u0007@z.com'):
+            with self.subTest(email=email.encode('unicode_escape')):
+                self.assertEqual(self.client.put(url, headers=h, json={'name': 'اسم', 'email': email}).status_code, 400)
+        too_long = 'p' * (APP.MAX_PASSWORD_LENGTH + 1)
+        self.assertEqual(self.client.put(url, headers=h, json={'name': 'اسم', 'email': self.emails['a'], 'current_password': PASSWORD, 'new_password': too_long}).status_code, 400)
+        # an UNCHANGED stored address is never re-validated (older rows must keep saving their name)
+        self.assertEqual(self.client.put(url, headers=h, json={'name': 'اسم جديد', 'email': self.emails['a']}).status_code, 200)
+        # a valid new address still works
+        fresh = f'a-{self.tag}-moved@auth-v2.example.com'
+        self.assertEqual(self.client.put(url, headers=h, json={'name': 'اسم', 'email': fresh}).status_code, 200)
+        execute('UPDATE users SET email=%s WHERE id=%s', (self.emails['a'], self.users['a']))
+
 
 if __name__ == '__main__':
     unittest.main()
