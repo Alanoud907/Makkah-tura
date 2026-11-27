@@ -3065,6 +3065,16 @@ def candidate_place_name(place):
     return dict(place_id=place['id'],name=place.get('name') or '',name_en=place.get('name_en') or '')
 
 
+def independent_visual_evidence(data,place):
+    """Evidence that the photo shows this record which does not come from the same model answer as the name.
+
+    None exists yet, so no reply is "verified". The name, its confidence and any text the model read are one model's
+    reading of one picture; a capture position, sent by the client, says where the phone was, not what the photo shows.
+    A photo of something else taken near a landmark passed every location rule when the model misnamed it. Return True
+    here only for a real second source (and only after testing it against wrong names)."""
+    return False
+
+
 def evaluate_identity(data,places,geo_rows,location,source,metadata,now=None,config=None,other_location=None):
     """Return the v2 identity block and the matched place row (None unless verified)."""
     config=config or recognition_identity_config()
@@ -3130,6 +3140,8 @@ def evaluate_identity(data,places,geo_rows,location,source,metadata,now=None,con
             block['distance_m']=round(meters)
             if config['radius_m'] is None:reasons.append('radius_not_configured')
             elif meters>config['radius_m']+accuracy+float(best.get('accuracy_m') or 0):hard.append('outside_visibility_radius')
+    if not hard and not reasons and not independent_visual_evidence(data,place):
+        reasons.append('independent_evidence_missing')
     block['reasons']=hard+reasons
     if hard:return block,None
     if reasons:
@@ -3307,8 +3319,8 @@ summary_ar وsummary_en جملة واحدة قصيرة لكل لغة، بحد أ
                         accuracy_m=None,radius_m=None,reasons=['evaluation_error']),
                     message_ar='تعذر تقييم الأدلة؛ لم تُحدَّد هوية المكان.',
                     message_en='The evidence could not be evaluated; the place identity was not established.')
-            if not recognition_v3.SHOW_UNCONFIRMED_RECORD:
-                verdict=recognition_v3.without_unconfirmed_record(verdict)
+            # No record travels with an unconfirmed result: a probable match is sent as a flagged possibility.
+            verdict=recognition_v3.as_possibility(verdict)
             identity=verdict['identity']
             v3=dict(identity=identity,visual=verdict['visual'],geo=verdict['geo'],nearby=nearby,place=None,place_id=None,
                 visual_place=None)
@@ -3324,20 +3336,7 @@ summary_ar وsummary_en جملة واحدة قصيرة لكل لغة، بحد أ
                     identity.update(outcome='candidate',reasons=['place_record_unavailable'],
                         other_reasons=['place_record_unavailable'],candidate_place=recognition_v3._compact(matched))
                     record_missing=True
-            if verdict['visual_place'] is not None:
-                try:detail=(_read_places(verdict['visual_place']['id']) or [None])[0]
-                except Exception:detail=None
-                if detail is not None:
-                    # Unconfirmed: the record's identity only, never its description or history.
-                    v3['visual_place']=recognition_v3.public_visual_place(detail)
-                else:
-                    identity.update(outcome='candidate',
-                        other_reasons=list(identity.get('other_reasons',[]))+['place_record_unavailable'])
-                    identity['reasons']=list(identity['reasons'])+['place_record_unavailable']
-                    identity.pop('visual_place',None)
-                    record_missing=True
-            if not recognition_v3.SHOW_UNCONFIRMED_RECORD:
-                v3['nearby']=recognition_v3.without_named_possibilities(nearby,identity)
+            v3['nearby']=recognition_v3.without_named_possibilities(nearby,identity)
             ar,en=verdict['message_ar'],verdict['message_en']
             if record_missing:
                 ar,en=('تعذر قراءة سجل المعلم من قاعدة البيانات؛ لا تُعرض معلوماته ولا يُؤكَّد.',

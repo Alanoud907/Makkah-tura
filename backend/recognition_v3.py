@@ -26,18 +26,13 @@ Safety rules kept from v2 (fail closed):
   but can never be "verified".
 
 What the reply may carry (release safety policy, 2026-11-28):
-* verified     - the MySQL record in full (`place`): the only case that returns a record.
-* visual_match - the decision "probable, not confirmed". While SHOW_UNCONFIRMED_RECORD is False (as released) it is
-                 SENT as `candidate`: the record's name as a possibility, no record (see without_unconfirmed_record),
-                 and no record named as a possibility appears in `nearby`. The reason: the installed app opens the
-                 landmark page, with its summary and people, from any unconfirmed record it receives.
-                 With the switch on, `visual_place` would be the record's IDENTITY only (see public_visual_place):
-                 id, names, category, pictures, coordinates and ratings, with a fixed notice where the description
-                 would be. No description, history or address, because all the evidence comes from one model answer.
-                 (The app's landmark page, opened by the user from such a match, still loads that landmark's own public
-                 summary, people and reviews by id, under its "unconfirmed" banner.)
-* candidate / unverified - record names only, as possibilities. No record at all.
-A confident wrong name can still be offered as a probable match; it can never bring the record's text with it.
+* verified     - the MySQL record in full (`place`). It needs independent visual evidence (app.independent_visual_evidence)
+                 on top of the location rules; no such source exists yet, so no reply is verified today.
+* visual_match - the decision "probable, not confirmed". It is SENT as `candidate` with `visual.probable` (see
+                 as_possibility): the record's name as a possibility and no record.
+* candidate / unverified - record names only, as possibilities.
+A record named as a possibility is also left out of `nearby`. A client that offers the landmark's general information
+looks it up by id in the public catalogue, on the user's explicit request, and marks it as unconfirmed.
 
 Request side: only contract 3 asks the provider for `visible_text` and `alternatives` (SCHEMA_EXTRA, PROMPT_RULES).
 Contracts 1 and 2 send exactly the request they sent before.
@@ -149,40 +144,23 @@ def sanitize_extras(data):
     return data
 
 
-# The only record fields an unconfirmed visual match may carry. An allow list: a field added to the catalogue later
-# stays private to confirmed results until someone adds it here on purpose. The ratings travel too: without them the
-# app would state that the landmark has no ratings.
-VISUAL_PLACE_FIELDS = ('id', 'name', 'name_en', 'category', 'category_key', 'categories', 'show_on_landmark_map',
-                       'image', 'images', 'image_url', 'image_urls', 'image_credit', 'image_credits',
-                       'image_placeholder', 'latitude', 'longitude', 'rating', 'review_count', 'rating_source')
-WITHHELD_AR = ('لا يُعرض وصف المعلم ولا معلوماته التاريخية هنا لأن هوية المكان في الصورة غير مؤكدة. '
-               'يمكنك الاطلاع عليها من صفحة المعلم في قائمة الأماكن.')
-WITHHELD_EN = ('The landmark description and history are not shown here because the identity of the place in the photo '
-               'is not confirmed. You can read them on the landmark page in the places list.')
-
-
-# Off until a client shows an unconfirmed record safely (no landmark page content, matching on-screen text). Turning it
-# on again must be limited to clients that declare that ability: installed older builds would receive the record too.
-SHOW_UNCONFIRMED_RECORD = False
-POSSIBLE_AR = 'يرجّح التحليل البصري هذا الاحتمال، لكنه غير مؤكد؛ لا تُعرض معلومات المعلم حتى تتأكد هويته.'
-POSSIBLE_EN = ('The visual analysis suggests this possibility, but it is not confirmed; the landmark information is not '
-               'shown until its identity is confirmed.')
-
-
-def without_unconfirmed_record(verdict):
-    """A probable visual match as it is sent while SHOW_UNCONFIRMED_RECORD is off: a candidate. The decision itself
-    (evaluate_v3) is unchanged; only what travels changes. Names come from the record or the documented alias list."""
-    if verdict['visual_place'] is None:
+def as_possibility(verdict):
+    """A probable visual match as it is sent: a candidate flagged `visual.probable`, naming the record without carrying
+    it. Every other verdict is returned unchanged. Names come from the record or the documented alias list."""
+    if verdict['outcome'] != 'visual_match':
         return verdict
     identity = dict(verdict['identity'], outcome='candidate')
     identity.pop('visual_place', None)
-    ar, en = POSSIBLE_AR, POSSIBLE_EN
+    for key in ('reasons', 'other_reasons'):
+        identity[key] = list(dict.fromkeys(list(identity.get(key) or []) + ['independent_evidence_missing']))
+    ar, en = verdict['message_ar'], verdict['message_en']
     label = verdict['visual'].get('alias_label')
     if verdict['visual'].get('name_match') == 'part' and label:
         record = verdict['visual_place']
         ar += ' «%s» جزء من «%s».' % (label, record.get('name') or '')
         en += ' “%s” is a part of “%s”.' % (label, record.get('name_en') or record.get('name') or '')
-    return dict(verdict, outcome='candidate', visual_place=None, identity=identity, message_ar=ar, message_en=en)
+    return dict(verdict, outcome='candidate', visual_place=None, identity=identity,
+                visual=dict(verdict['visual'], probable=True), message_ar=ar, message_en=en)
 
 
 def without_named_possibilities(nearby, identity):
@@ -193,13 +171,6 @@ def without_named_possibilities(nearby, identity):
     named = {(identity.get('candidate_place') or {}).get('place_id')}
     named.update(a.get('place_id') for a in identity.get('alternatives') or [])
     return [row for row in nearby if row.get('place_id') not in named]
-
-
-def public_visual_place(record):
-    """Identity of a probable match: enough to name and picture the record, nothing that describes it."""
-    shown = {key: record[key] for key in VISUAL_PLACE_FIELDS if key in record}
-    shown.update(description=WITHHELD_AR, description_en=WITHHELD_EN, historical_info='', historical_info_en='')
-    return shown
 
 
 def _name_variants(place):
@@ -529,7 +500,7 @@ def evaluate_v3(data, places, geo_rows, location, source, metadata, *, normalize
     # Geographic side: everything the v2 evaluator reported about location and coordinates.
     geo_reasons = [c for c in old_reasons if _is_geo_code(c)]
     for code in old_reasons:
-        if code == 'category_not_verifiable':
+        if code in ('category_not_verifiable', 'independent_evidence_missing'):
             other_reasons.append(code)
     proximity, near_m = ('unknown', None)
     if state == 'matched' and location is not None:
@@ -634,8 +605,9 @@ def describe(outcome, geo_status, geo_reasons, visual_reasons, kind, source):
     if outcome == 'verified':
         return 'تم التحقق من هوية المعلم بأدلة متعددة.', 'The landmark identity was verified with multiple pieces of evidence.'
     if outcome == 'visual_match':
-        head_ar = 'يرجّح التحليل البصري أن الصورة لهذا المعلم، لكن النتيجة غير مؤكدة. '
-        head_en = 'The visual analysis suggests the photo may show this landmark, but the result is not confirmed. '
+        head_ar = 'يرجّح التحليل البصري أن الصورة لهذا المعلم، لكن النتيجة غير مؤكدة: لا يوجد دليل مستقل يثبت ذلك. '
+        head_en = ('The visual analysis suggests the photo may show this landmark, but the result is not confirmed: '
+                   'nothing independent proves it. ')
         if kind == 'part':
             tail_ar = 'الاسم الذي رجّحه التحليل جزء من المعلم المعروض، ولا يمكن تأكيده بالصورة.'
             tail_en = 'The suggested name is a part of the landmark shown, and a photo cannot confirm it.'
@@ -648,6 +620,9 @@ def describe(outcome, geo_status, geo_reasons, visual_reasons, kind, source):
         elif 'location_exif_only' in geo_reasons:
             tail_ar = 'موقع الصورة مأخوذ من بيانات الملف فقط ولا يُعد دليلًا على الهوية.'
             tail_en = 'The photo location comes only from file metadata and is not evidence of identity.'
+        elif source == 'capture_gps' and not geo_reasons:
+            tail_ar = 'موقع التصوير يدل على مكان الجهاز فقط، ولا يثبت ما تظهره الصورة.'
+            tail_en = 'The capture location shows where the device was, not what the photo shows.'
         else:
             tail_ar = 'لم تكتمل شروط التحقق الجغرافي لهذا المعلم؛ الأسباب مبيّنة أدناه.'
             tail_en = 'The location checks for this landmark are incomplete; the reasons are listed below.'

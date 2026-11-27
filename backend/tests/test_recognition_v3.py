@@ -50,9 +50,10 @@ class V3Base(unittest.TestCase):
             env['RECOGNITION_VISIBILITY_RADIUS_M'] = self.RADIUS
         patch.dict(os.environ, env).start()
         self.addCleanup(patch.stopall)
-        # These tests check the DECISION (verified / visual_match / candidate / unverified), so the probable match is
-        # sent as decided, identity only. What is released (switch off) is checked in test_recognition_v3_safety.py.
-        patch.object(recognition_v3, 'SHOW_UNCONFIRMED_RECORD', True).start()
+        # These tests check the DECISION (verified / visual_match / candidate / unverified). The location rules for
+        # "verified" apply once independent visual evidence exists, so that rule is satisfied here on purpose; what the
+        # released code sends is checked in test_recognition_v3_safety.py.
+        patch.object(APP, 'independent_visual_evidence', return_value=True).start()
         self.places = [
             place(1, 'سوق العزيزية', 'Aziziyah Market', 'أسواق'),
             place(6, 'المسجد الحرام', 'Masjid al-Haram', 'دينية'),
@@ -101,7 +102,11 @@ class V3Base(unittest.TestCase):
 
     def body(self, response):
         self.assertEqual(response.status_code, 200, response.get_data(as_text=True)[:300])
-        return response.get_json()
+        data = response.get_json()
+        # A probable match is sent as a candidate flagged visual.probable; read the decision back for these tests.
+        if (data.get('visual') or {}).get('probable'):
+            data['identity']['outcome'] = 'visual_match'
+        return data
 
     def say(self, **analysis):
         self.analysis.update(analysis)
@@ -116,7 +121,8 @@ class V3Base(unittest.TestCase):
     def assert_visual_match(self, body, place_id, kind='exact'):
         self.assert_never_verified(body)
         self.assertEqual(body['identity']['outcome'], 'visual_match')
-        self.assertEqual(body['visual_place']['id'], place_id)
+        self.assertIsNone(body['visual_place'])                   # no record travels with an unconfirmed result
+        self.assertEqual(body['identity']['candidate_place']['place_id'], place_id)
         self.assertEqual(body['visual']['matched_place']['place_id'], place_id)
         self.assertEqual(body['visual']['name_match'], kind)
         self.assertEqual(body['contract_version'], 3)
@@ -125,15 +131,13 @@ class V3Base(unittest.TestCase):
 class AlbumPhotoTests(V3Base):
     """Photos picked from the album: no live GPS can exist."""
 
-    def test_album_photo_without_gps_shows_the_probable_landmark_by_identity_only(self):
+    def test_album_photo_without_gps_names_the_probable_landmark_without_its_record(self):
         body = self.gallery()
         self.assert_visual_match(body, 6)
         self.assertEqual(body['status'], 'makkah_scene')
         self.assertEqual(body['geo']['status'], 'none')
         self.assertEqual(body['geo']['reasons'], ['no_location'])
-        self.assertEqual(body['visual_place']['name'], 'المسجد الحرام')     # from MySQL, not from model text
-        self.assertEqual(body['visual_place']['description'], recognition_v3.WITHHELD_AR)   # never the record text
-        self.assertEqual(body['visual_place']['historical_info'], '')
+        self.assertEqual(body['identity']['candidate_place']['name'], 'المسجد الحرام')     # from MySQL, not model text
         self.assertIn('غير مؤكدة', body['message_ar'])
         self.assertIn('not confirmed', body['message_en'])
         self.assertIn('لم يُرفق موقع', body['message_ar'])
@@ -440,15 +444,14 @@ class RobustnessAndCompatibilityTests(V3Base):
     def test_unreadable_place_record_is_never_shown_as_verified_or_with_details(self):
         self.detail_error = True
         body = self.gallery()
-        self.assert_never_verified(body)
-        self.assertEqual(body['identity']['outcome'], 'candidate')
-        self.assertIn('place_record_unavailable', body['identity']['reasons'])
-        self.assertIsNone(body['visual_place'])
+        self.assert_visual_match(body, 6)     # a possibility needs no record: only its name travels
         self.assertNotIn('تم التحقق', body['message_ar'])
-        self.assertIn('تعذر قراءة سجل', body['message_ar'])
         verified = self.camera(HARAM)
         self.assert_never_verified(verified)
+        self.assertEqual(verified['identity']['outcome'], 'candidate')
+        self.assertIn('place_record_unavailable', verified['identity']['reasons'])
         self.assertNotIn('تم التحقق', verified['message_ar'])
+        self.assertIn('تعذر قراءة سجل', verified['message_ar'])
 
     def test_the_audit_line_carries_codes_only(self):
         self.say(name_ar='سر-خاص', name_en='Secret Name')
@@ -1004,6 +1007,9 @@ class InvariantMatrixTests(unittest.TestCase):
 
     def test_matrix(self):
         import datetime
+        evidence = patch.object(APP, 'independent_visual_evidence', return_value=True)    # see V3Base
+        evidence.start()
+        self.addCleanup(evidence.stop)
         now = datetime.datetime.now(datetime.timezone.utc)
         places = [place(6, 'المسجد الحرام', 'Masjid al-Haram', 'دينية'),
                   place(9, 'جبل ثور', 'Jabal Thawr', 'طبيعية', *THAWR)]
