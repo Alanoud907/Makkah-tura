@@ -28,6 +28,7 @@ from google.genai.errors import APIError
 from admin_content import serial
 import datetime
 import hashlib
+import hmac
 import logging
 import math
 import secrets
@@ -129,8 +130,36 @@ _auth_serializer = URLSafeTimedSerializer(
 )
 
 
-def _create_auth_token(user_id):
-    return _auth_serializer.dumps({"user_id": int(user_id)})
+# رموز صدرت قبل هذا الإصدار لا تحمل مطالبة pv: تبقى صالحة فترة انتقالية (حتى انتهائها بعد 7 أيام)
+# ثم يُنصح بضبط AUTH_ACCEPT_LEGACY_TOKENS=false لإنهاء قبولها فورًا.
+def _parse_bool_flag(value, default):
+    """علم بيئي يفشل «مغلقًا»: كل كتابة معتادة لـ off (false/0/no/off بأي حالة) تعني تعطيلًا؛ الفارغ/غير المعروف يعني الافتراضي."""
+    text = str(value if value is not None else "").strip().lower()
+    if text in ("0", "false", "no", "off"):
+        return False
+    if text in ("1", "true", "yes", "on"):
+        return True
+    return default
+
+
+AUTH_ACCEPT_LEGACY_TOKENS = _parse_bool_flag(os.getenv("AUTH_ACCEPT_LEGACY_TOKENS"), True)
+
+
+def _password_version(password_hash):
+    """مطالبة قصيرة مشتقة من تجزئة كلمة المرور الحالية (HMAC بسر التطبيق): لا تكشف التجزئة وتتغير عند كل
+    تغيير أو استعادة لكلمة المرور، فتُبطل كل رمز أقدم دون أي عمود جديد في القاعدة."""
+    return hmac.new(
+        APP_SECRET_KEY.encode("utf-8"),
+        b"pv:" + str(password_hash or "").encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()[:16]
+
+
+def _create_auth_token(user_id, password_hash=None):
+    payload = {"user_id": int(user_id)}
+    if password_hash:
+        payload["pv"] = _password_version(password_hash)
+    return _auth_serializer.dumps(payload)
 
 
 def _read_auth_user(optional=False):
@@ -206,12 +235,67 @@ def _read_auth_user(optional=False):
                 jsonify({"success": False, "error": "المستخدم غير موجود"}),
                 401,
             )
+        claim = payload.get("pv")
+        if claim is None:
+            token_ok = AUTH_ACCEPT_LEGACY_TOKENS
+        else:
+            # التجزئة تُقرأ هنا للمقارنة فقط (استعلام منفصل للرموز الجديدة) ولا تُضاف إلى user ولا تُعاد أبدًا.
+            cursor.execute(
+                "SELECT password_hash FROM users WHERE id = %s LIMIT 1",
+                (user_id,),
+            )
+            stored = cursor.fetchone() or {}
+            # المقارنة بالبايتات: compare_digest على نص غير ASCII يرفع TypeError.
+            token_ok = isinstance(claim, str) and secrets.compare_digest(
+                claim.encode("utf-8", "surrogatepass"),
+                _password_version(stored.get("password_hash")).encode("ascii"),
+            )
+        if not token_ok:
+            if optional:
+                return None, None
+            return None, (
+                jsonify({"success": False, "error": "انتهت الجلسة أو رمز الدخول غير صالح"}),
+                401,
+            )
         return user, None
     finally:
         if cursor is not None:
             cursor.close()
         if connection is not None:
             connection.close()
+
+
+_TIMING_EQUALISER_HASH = generate_password_hash("timing-equaliser-not-a-real-password")
+
+
+def _utf8_safe(text):
+    """False لنص فيه surrogate منفرد (صالح في JSON لكنه لا يُرمَّز UTF-8 فيسقط لاحقًا بـ500)."""
+    try:
+        text.encode("utf-8")
+        return True
+    except UnicodeEncodeError:
+        return False
+
+
+def _json_body():
+    """جسم JSON ككائن فقط؛ أي شيء آخر (قائمة، نص، JSON تالف) يُعامل كجسم فارغ فتردّ المسارات 400 لا 500."""
+    data = request.get_json(silent=True)
+    return data if isinstance(data, dict) else {}
+
+
+def _text_field(data, key):
+    """نص مقصوص، أو "" إن لم يكن الحقل نصًا (بدل AttributeError ثم 500)."""
+    value = data.get(key, "")
+    if not isinstance(value, str) or not _utf8_safe(value):
+        return ""
+    return value.strip()
+
+
+# حدود تطابق أعمدة القاعدة (users.name varchar(100) وusers.email varchar(150)) وصيغة بريد أساسية.
+_EMAIL_SHAPE = re.compile(r"^[^@\s\x00-\x1f\x7f]+@[^@\s\x00-\x1f\x7f]+\.[^@\s\x00-\x1f\x7f]{2,}$")
+MAX_NAME_LENGTH = 100
+MAX_EMAIL_LENGTH = 150
+MAX_PASSWORD_LENGTH = 128
 
 
 def _public_user(user):
@@ -228,7 +312,7 @@ def _read_admin_user():
     user, error = _read_auth_user(optional=False)
     if error is not None:
         return None, error
-    if str(user.get("role") or "user").lower() != "admin":
+    if str(user.get("role") or "user").strip().lower() != "admin":  # نفس توحيد مسارات المستخدم
         return None, (
             jsonify({"success": False, "error": "غير مصرح لك بالدخول إلى لوحة الإدارة"}),
             403,
@@ -301,9 +385,20 @@ SMTP_USE_SSL = (
 # =========================================================
 
 def _hash_reset_value(value):
-    return hashlib.sha256(
-        value.encode("utf-8")
+    """HMAC بسر التطبيق: قاعدة مسرَّبة وحدها لا تكفي لتخمين رمز من 6 أرقام (SHA-256 العاري يُكسر في أجزاء من الثانية)."""
+    return hmac.new(
+        APP_SECRET_KEY.encode("utf-8"),
+        b"reset:" + value.encode("utf-8"),
+        hashlib.sha256,
     ).hexdigest()
+
+
+def _reset_value_matches(value, stored_hash):
+    """يقبل التجزئة الجديدة، وكذلك SHA-256 القديم للصفوف التي كُتبت قبل النشر (تنتهي صلاحيتها خلال 10 دقائق)."""
+    stored = str(stored_hash or "")
+    new_ok = secrets.compare_digest(_hash_reset_value(value), stored)
+    legacy_ok = secrets.compare_digest(hashlib.sha256(value.encode("utf-8")).hexdigest(), stored)
+    return new_ok or legacy_ok
 
 
 def _send_password_reset_email(
@@ -469,7 +564,7 @@ def get_place_people(place_id):
 )
 def register():
     try:
-        data = request.get_json()
+        data = _json_body()
 
         if not data:
             return jsonify({
@@ -479,24 +574,11 @@ def register():
                 ),
             }), 400
 
-        name = (
-            data
-            .get("name", "")
-            .strip()
-        )
+        name = _text_field(data, "name")
 
-        email = (
-            data
-            .get("email", "")
-            .strip()
-            .lower()
-        )
+        email = _text_field(data, "email").lower()
 
-        password = (
-            data
-            .get("password", "")
-            .strip()
-        )
+        password = _text_field(data, "password")
 
         # -------------------------------------------------
         # التحقق
@@ -527,6 +609,24 @@ def register():
                 "success": False,
                 "error":
                     "كلمة المرور يجب أن تكون 6 أحرف على الأقل",
+            }), 400
+
+        if len(name) > MAX_NAME_LENGTH:
+            return jsonify({
+                "success": False,
+                "error": "الاسم طويل جدًا",
+            }), 400
+
+        if len(email) > MAX_EMAIL_LENGTH or not _EMAIL_SHAPE.match(email):
+            return jsonify({
+                "success": False,
+                "error": "البريد الإلكتروني غير صالح",
+            }), 400
+
+        if len(password) > MAX_PASSWORD_LENGTH:
+            return jsonify({
+                "success": False,
+                "error": "كلمة المرور طويلة جدًا",
             }), 400
 
         # -------------------------------------------------
@@ -643,7 +743,7 @@ def register():
 )
 def login():
     try:
-        data = request.get_json()
+        data = _json_body()
 
         if not data:
             return jsonify({
@@ -652,18 +752,9 @@ def login():
                     "No data was provided",
             }), 400
 
-        email = (
-            data
-            .get("email", "")
-            .strip()
-            .lower()
-        )
+        email = _text_field(data, "email").lower()
 
-        password = (
-            data
-            .get("password", "")
-            .strip()
-        )
+        password = _text_field(data, "password")
 
         if not email:
             return jsonify({
@@ -705,6 +796,9 @@ def login():
         user = cursor.fetchone()
 
         if not user:
+            # نفس كلفة التحقق من كلمة المرور حتى لا يكشف زمن الرد وجود الحساب (مقابل ~0.5ms سابقًا).
+            check_password_hash(_TIMING_EQUALISER_HASH, password)
+
             cursor.close()
 
             connection.close()
@@ -737,7 +831,7 @@ def login():
             "success": True,
             "message":
                 "تم تسجيل الدخول بنجاح",
-            "token": _create_auth_token(user["id"]),
+            "token": _create_auth_token(user["id"], user["password_hash"]),
             "user": _public_user(user),
         }), 200
 
@@ -771,14 +865,9 @@ def me():
 )
 def forgot_password():
     try:
-        data = request.get_json() or {}
+        data = _json_body()
 
-        email = (
-            data
-            .get("email", "")
-            .strip()
-            .lower()
-        )
+        email = _text_field(data, "email").lower()
 
         if not email:
             return jsonify({
@@ -793,9 +882,11 @@ def forgot_password():
             dictionary=True
         )
 
+        # نختار البريد المخزَّن أيضًا: المطابقة في القاعدة (utf8mb4_unicode_ci) تتجاهل
+        # النبرات والحالة والحروف الصفرية العرض، فلا نرسل الرمز لما كتبه الطالب.
         cursor.execute(
             """
-            SELECT id
+            SELECT id, email
             FROM users
             WHERE email = %s
             """,
@@ -905,21 +996,23 @@ def forgot_password():
             or not SMTP_PASSWORD
             or not SMTP_FROM
         ):
+            # لا نكشف تفاصيل الإعدادات للعميل.
             return jsonify({
                 "success": False,
-                "error":
-                    "إعدادات SMTP غير موجودة في .env",
+                "error": SERVER_ERROR,
             }), 500
 
+        # الإرسال إلى البريد المخزَّن في القاعدة لا إلى النص الذي أدخله الطالب.
         _send_password_reset_email(
-            email,
+            user["email"],
             code,
         )
 
         return jsonify({
             "success": True,
             "message":
-                "تم إرسال رمز التحقق",
+                "إذا كان البريد الإلكتروني مسجلًا، "
+                "فسيتم إرسال رمز التحقق إليه",
         }), 200
 
     except Exception as e:
@@ -939,20 +1032,11 @@ def forgot_password():
 )
 def verify_reset_code():
     try:
-        data = request.get_json() or {}
+        data = _json_body()
 
-        email = (
-            data
-            .get("email", "")
-            .strip()
-            .lower()
-        )
+        email = _text_field(data, "email").lower()
 
-        code = (
-            data
-            .get("code", "")
-            .strip()
-        )
+        code = _text_field(data, "code")
 
         if not email or not code:
             return jsonify({
@@ -991,6 +1075,8 @@ def verify_reset_code():
         reset = cursor.fetchone()
 
         if not reset:
+            # عمل تجزئة مماثل حتى لا يختلف الزمن بين حساب موجود وغير موجود.
+            _hash_reset_value(code)
             cursor.close()
 
             connection.close()
@@ -998,7 +1084,7 @@ def verify_reset_code():
             return jsonify({
                 "success": False,
                 "error":
-                    "لا يوجد طلب استعادة نشط",
+                    "رمز التحقق غير صحيح أو منتهي الصلاحية",
             }), 400
 
         # -------------------------------------------------
@@ -1016,8 +1102,8 @@ def verify_reset_code():
             return jsonify({
                 "success": False,
                 "error":
-                    "رمز التحقق منتهي الصلاحية",
-            }), 410
+                    "رمز التحقق غير صحيح أو منتهي الصلاحية",
+            }), 400
 
         # -------------------------------------------------
         # المحاولات
@@ -1034,8 +1120,8 @@ def verify_reset_code():
             return jsonify({
                 "success": False,
                 "error":
-                    "تم تجاوز عدد المحاولات المسموح بها",
-            }), 429
+                    "رمز التحقق غير صحيح أو منتهي الصلاحية",
+            }), 400
 
         # -------------------------------------------------
         # تم التحقق سابقًا
@@ -1049,37 +1135,39 @@ def verify_reset_code():
             return jsonify({
                 "success": False,
                 "error":
-                    "تم التحقق من هذا الرمز مسبقًا",
+                    "رمز التحقق غير صحيح أو منتهي الصلاحية",
             }), 400
 
         # -------------------------------------------------
         # مقارنة الرمز
         # -------------------------------------------------
 
-        code_hash = (
-            _hash_reset_value(
-                code
-            )
+        # نستهلك محاولة بعملية ذرّية قبل المقارنة: الشرط attempts < الحد داخل UPDATE نفسه، فلا يمرّ أكثر من الحد
+        # مهما تزامنت الطلبات (القراءة ثم الزيادة المنفصلتان كانتا تسمحان بـ11 تخمينًا بدل 5).
+        cursor.execute(
+            """
+            UPDATE password_resets
+            SET attempts = attempts + 1
+            WHERE id = %s
+              AND verified = 0
+              AND attempts < %s
+              AND expires_at >= %s
+            """,
+            (
+                reset["id"],
+                RESET_CODE_MAX_ATTEMPTS,
+                datetime.datetime.utcnow(),
+            ),
         )
 
-        if not secrets.compare_digest(
-            code_hash,
+        attempt_claimed = cursor.rowcount == 1
+
+        connection.commit()
+
+        if not attempt_claimed or not _reset_value_matches(
+            code,
             reset["code_hash"],
         ):
-            cursor.execute(
-                """
-                UPDATE password_resets
-                SET attempts =
-                    attempts + 1
-                WHERE id = %s
-                """,
-                (
-                    reset["id"],
-                ),
-            )
-
-            connection.commit()
-
             cursor.close()
 
             connection.close()
@@ -1087,7 +1175,7 @@ def verify_reset_code():
             return jsonify({
                 "success": False,
                 "error":
-                    "رمز التحقق غير صحيح",
+                    "رمز التحقق غير صحيح أو منتهي الصلاحية",
             }), 400
 
         # -------------------------------------------------
@@ -1155,26 +1243,18 @@ def verify_reset_code():
 )
 def reset_password():
     try:
-        data = request.get_json() or {}
+        data = _json_body()
 
-        email = (
-            data
-            .get("email", "")
-            .strip()
-            .lower()
-        )
+        email = _text_field(data, "email").lower()
 
-        reset_token = (
-            data
-            .get("reset_token", "")
-            .strip()
-        )
+        reset_token = _text_field(data, "reset_token")
 
+        new_password = data.get("new_password", "")
+        # نقصّ المسافات كما في التسجيل والدخول (غير النص يُعامل كفارغ).
         new_password = (
-            data.get(
-                "new_password",
-                "",
-            )
+            new_password.strip()
+            if isinstance(new_password, str)
+            else ""
         )
 
         if (
@@ -1233,7 +1313,7 @@ def reset_password():
             return jsonify({
                 "success": False,
                 "error":
-                    "جلسة استعادة كلمة المرور غير صالحة",
+                    "رمز الاستعادة غير صالح أو منتهي الصلاحية",
             }), 400
 
         if reset["used_at"] is not None:
@@ -1244,7 +1324,7 @@ def reset_password():
             return jsonify({
                 "success": False,
                 "error":
-                    "رمز الاستعادة مستخدم مسبقًا",
+                    "رمز الاستعادة غير صالح أو منتهي الصلاحية",
             }), 400
 
         if (
@@ -1258,8 +1338,8 @@ def reset_password():
             return jsonify({
                 "success": False,
                 "error":
-                    "انتهت صلاحية طلب استعادة كلمة المرور",
-            }), 410
+                    "رمز الاستعادة غير صالح أو منتهي الصلاحية",
+            }), 400
 
         if not reset["reset_token_hash"]:
             cursor.close()
@@ -1269,13 +1349,11 @@ def reset_password():
             return jsonify({
                 "success": False,
                 "error":
-                    "جلسة الاستعادة غير مكتملة",
+                    "رمز الاستعادة غير صالح أو منتهي الصلاحية",
             }), 400
 
-        if not secrets.compare_digest(
-            _hash_reset_value(
-                reset_token
-            ),
+        if not _reset_value_matches(
+            reset_token,
             reset["reset_token_hash"],
         ):
             cursor.close()
@@ -1285,7 +1363,7 @@ def reset_password():
             return jsonify({
                 "success": False,
                 "error":
-                    "رمز الاستعادة غير صالح",
+                    "رمز الاستعادة غير صالح أو منتهي الصلاحية",
             }), 400
 
         # -------------------------------------------------
@@ -1373,7 +1451,7 @@ def update_user(user_id):
                 "error": "غير مصرح لك بتعديل هذا الحساب",
             }), 403
 
-        data = request.get_json(silent=True) or {}
+        data = _json_body()
         if not data:
             return jsonify({
                 "success": False,
@@ -1397,8 +1475,9 @@ def update_user(user_id):
 
         name = data.get("name")
         email = data.get("email")
-        current_password = str(data.get("current_password") or "")
-        new_password = str(data.get("new_password") or "")
+        # نقصّ كلمات المرور بما يطابق التسجيل والدخول.
+        current_password = str(data.get("current_password") or "").strip()
+        new_password = str(data.get("new_password") or "").strip()
 
         updated_name = (
             name.strip()
@@ -1415,6 +1494,27 @@ def update_user(user_id):
             return jsonify({"success": False, "error": "الاسم مطلوب"}), 400
         if not updated_email:
             return jsonify({"success": False, "error": "البريد الإلكتروني مطلوب"}), 400
+
+        if len(updated_name) > MAX_NAME_LENGTH or len(updated_email) > MAX_EMAIL_LENGTH:
+            return jsonify({"success": False, "error": "الاسم أو البريد الإلكتروني طويل جدًا"}), 400
+
+        # صيغة البريد تُفحص فقط عند تغييره فعلًا (صفوف قديمة بعناوين غير معتادة تبقى قابلة لحفظ الاسم).
+        if updated_email != str(user["email"] or "").strip().lower() and not _EMAIL_SHAPE.match(updated_email):
+            return jsonify({"success": False, "error": "البريد الإلكتروني غير صالح"}), 400
+
+        if len(str(data.get("new_password") or "").strip()) > MAX_PASSWORD_LENGTH:
+            return jsonify({"success": False, "error": "كلمة المرور طويلة جدًا"}), 400
+
+        if not all(
+            _utf8_safe(str(value))
+            for value in (
+                updated_name,
+                updated_email,
+                data.get("current_password") or "",
+                data.get("new_password") or "",
+            )
+        ):
+            return jsonify({"success": False, "error": "بيانات الحساب غير صحيحة"}), 400
 
         cursor.execute(
             """
@@ -1490,6 +1590,11 @@ def update_user(user_id):
                 else "تم تحديث بيانات المستخدم بنجاح"
             ),
             "password_changed": password_changed,
+            **(
+                {"token": _create_auth_token(user_id, updated_password_hash)}
+                if password_changed and int(auth_user["id"]) == int(user_id)
+                else {}
+            ),
             "user": {
                 "id": user_id,
                 "name": updated_name,
