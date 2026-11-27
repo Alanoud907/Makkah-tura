@@ -2208,7 +2208,7 @@ def admin_dashboard():
                 u.name AS user_name,
                 p.name AS place_name,
                 p.name_en AS place_name_en,
-                DATE_FORMAT(pr.created_at, '%%Y-%%m-%%d %%H:%%i:%%s') AS created_at
+                DATE_FORMAT(pr.created_at, '%Y-%m-%d %H:%i:%s') AS created_at
             FROM place_reviews pr
             INNER JOIN users u ON u.id = pr.user_id
             INNER JOIN places p ON p.id = pr.place_id
@@ -2261,7 +2261,7 @@ def admin_users():
                 u.email,
                 u.user_type,
                 u.role,
-                DATE_FORMAT(u.created_at, '%%Y-%%m-%%d %%H:%%i:%%s') AS created_at,
+                DATE_FORMAT(u.created_at, '%Y-%m-%d %H:%i:%s') AS created_at,
                 COUNT(DISTINCT pr.id) AS review_count,
                 COUNT(DISTINCT f.id) AS favorite_count
             FROM users u
@@ -2500,7 +2500,7 @@ def admin_reviews():
                 p.name_en AS place_name_en,
                 pr.rating,
                 pr.comment,
-                DATE_FORMAT(pr.created_at, '%%Y-%%m-%%d %%H:%%i:%%s') AS created_at
+                DATE_FORMAT(pr.created_at, '%Y-%m-%d %H:%i:%s') AS created_at
             FROM place_reviews pr
             INNER JOIN users u ON u.id = pr.user_id
             INNER JOIN places p ON p.id = pr.place_id
