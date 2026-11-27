@@ -3307,6 +3307,8 @@ summary_ar وsummary_en جملة واحدة قصيرة لكل لغة، بحد أ
                         accuracy_m=None,radius_m=None,reasons=['evaluation_error']),
                     message_ar='تعذر تقييم الأدلة؛ لم تُحدَّد هوية المكان.',
                     message_en='The evidence could not be evaluated; the place identity was not established.')
+            if not recognition_v3.SHOW_UNCONFIRMED_RECORD:
+                verdict=recognition_v3.without_unconfirmed_record(verdict)
             identity=verdict['identity']
             v3=dict(identity=identity,visual=verdict['visual'],geo=verdict['geo'],nearby=nearby,place=None,place_id=None,
                 visual_place=None)
@@ -3334,6 +3336,8 @@ summary_ar وsummary_en جملة واحدة قصيرة لكل لغة، بحد أ
                     identity['reasons']=list(identity['reasons'])+['place_record_unavailable']
                     identity.pop('visual_place',None)
                     record_missing=True
+            if not recognition_v3.SHOW_UNCONFIRMED_RECORD:
+                v3['nearby']=recognition_v3.without_named_possibilities(nearby,identity)
             ar,en=verdict['message_ar'],verdict['message_en']
             if record_missing:
                 ar,en=('تعذر قراءة سجل المعلم من قاعدة البيانات؛ لا تُعرض معلوماته ولا يُؤكَّد.',

@@ -26,8 +26,12 @@ Safety rules kept from v2 (fail closed):
   but can never be "verified".
 
 What the reply may carry (release safety policy, 2026-11-28):
-* verified     - the MySQL record in full (`place`): the only case that returns description or history.
-* visual_match - "probable, not confirmed": `visual_place` is the record's IDENTITY only (see public_visual_place):
+* verified     - the MySQL record in full (`place`): the only case that returns a record.
+* visual_match - the decision "probable, not confirmed". While SHOW_UNCONFIRMED_RECORD is False (as released) it is
+                 SENT as `candidate`: the record's name as a possibility, no record (see without_unconfirmed_record),
+                 and no record named as a possibility appears in `nearby`. The reason: the installed app opens the
+                 landmark page, with its summary and people, from any unconfirmed record it receives.
+                 With the switch on, `visual_place` would be the record's IDENTITY only (see public_visual_place):
                  id, names, category, pictures, coordinates and ratings, with a fixed notice where the description
                  would be. No description, history or address, because all the evidence comes from one model answer.
                  (The app's landmark page, opened by the user from such a match, still loads that landmark's own public
@@ -155,6 +159,40 @@ WITHHELD_AR = ('لا يُعرض وصف المعلم ولا معلوماته ال
                'يمكنك الاطلاع عليها من صفحة المعلم في قائمة الأماكن.')
 WITHHELD_EN = ('The landmark description and history are not shown here because the identity of the place in the photo '
                'is not confirmed. You can read them on the landmark page in the places list.')
+
+
+# Off until a client shows an unconfirmed record safely (no landmark page content, matching on-screen text). Turning it
+# on again must be limited to clients that declare that ability: installed older builds would receive the record too.
+SHOW_UNCONFIRMED_RECORD = False
+POSSIBLE_AR = 'يرجّح التحليل البصري هذا الاحتمال، لكنه غير مؤكد؛ لا تُعرض معلومات المعلم حتى تتأكد هويته.'
+POSSIBLE_EN = ('The visual analysis suggests this possibility, but it is not confirmed; the landmark information is not '
+               'shown until its identity is confirmed.')
+
+
+def without_unconfirmed_record(verdict):
+    """A probable visual match as it is sent while SHOW_UNCONFIRMED_RECORD is off: a candidate. The decision itself
+    (evaluate_v3) is unchanged; only what travels changes. Names come from the record or the documented alias list."""
+    if verdict['visual_place'] is None:
+        return verdict
+    identity = dict(verdict['identity'], outcome='candidate')
+    identity.pop('visual_place', None)
+    ar, en = POSSIBLE_AR, POSSIBLE_EN
+    label = verdict['visual'].get('alias_label')
+    if verdict['visual'].get('name_match') == 'part' and label:
+        record = verdict['visual_place']
+        ar += ' «%s» جزء من «%s».' % (label, record.get('name') or '')
+        en += ' “%s” is a part of “%s”.' % (label, record.get('name_en') or record.get('name') or '')
+    return dict(verdict, outcome='candidate', visual_place=None, identity=identity, message_ar=ar, message_en=en)
+
+
+def without_named_possibilities(nearby, identity):
+    """`nearby` rows other than the records already named as a possibility: a position must not seem to back a name,
+    and the nearby list must not open the page of a landmark that is only a possibility."""
+    if identity.get('outcome') == 'verified':
+        return nearby
+    named = {(identity.get('candidate_place') or {}).get('place_id')}
+    named.update(a.get('place_id') for a in identity.get('alternatives') or [])
+    return [row for row in nearby if row.get('place_id') not in named]
 
 
 def public_visual_place(record):

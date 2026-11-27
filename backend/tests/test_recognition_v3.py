@@ -50,6 +50,9 @@ class V3Base(unittest.TestCase):
             env['RECOGNITION_VISIBILITY_RADIUS_M'] = self.RADIUS
         patch.dict(os.environ, env).start()
         self.addCleanup(patch.stopall)
+        # These tests check the DECISION (verified / visual_match / candidate / unverified), so the probable match is
+        # sent as decided, identity only. What is released (switch off) is checked in test_recognition_v3_safety.py.
+        patch.object(recognition_v3, 'SHOW_UNCONFIRMED_RECORD', True).start()
         self.places = [
             place(1, 'سوق العزيزية', 'Aziziyah Market', 'أسواق'),
             place(6, 'المسجد الحرام', 'Masjid al-Haram', 'دينية'),

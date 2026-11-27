@@ -34,8 +34,11 @@ def described(record):
 
 
 class SafetyBase(V3Base):
+    """The released behaviour: SHOW_UNCONFIRMED_RECORD off."""
+
     def setUp(self):
         super().setUp()
+        patch.object(recognition_v3, 'SHOW_UNCONFIRMED_RECORD', False).start()
         self.places = [described(place(pid, ar, en, 'دينية')) for pid, ar, en in CATALOGUE]
         self.geo, self.relations = [], [dict(place_id=7, related_place_id=8, relation='located_on')]
 
@@ -45,22 +48,26 @@ class SafetyBase(V3Base):
         return self.body(self.send(location, source, mode=mode))
 
     def assert_safe(self, body, tag=''):
-        """The only reply that may carry record text is a verified one."""
+        """Only a verified reply may carry a record. Every other reply carries names at most: no record object the app
+        could open, no record text, and no landmark named as a possibility among the nearby places."""
         if body.get('identity_verified'):
             return
-        self.assertIsNone(body.get('place'), tag)
-        self.assertIsNone(body.get('place_id'), tag)
+        for key in ('place', 'place_id', 'visual_place'):
+            self.assertIsNone(body.get(key), f'{tag} {key}')
         self.assertNotIn(SECRET, json.dumps(body, ensure_ascii=False), tag)
-        visual = body.get('visual_place')
-        if visual is None:
-            return
-        self.assertEqual(body['identity']['outcome'], 'visual_match', tag)
-        allowed = set(recognition_v3.VISUAL_PLACE_FIELDS) | {'description', 'description_en', 'historical_info',
-                                                             'historical_info_en'}
-        self.assertLessEqual(set(visual), allowed, tag)
-        self.assertEqual((visual['description'], visual['description_en'], visual['historical_info'],
-                          visual['historical_info_en']),
-                         (recognition_v3.WITHHELD_AR, recognition_v3.WITHHELD_EN, '', ''), tag)
+        identity = body.get('identity') or {}
+        self.assertIn(identity.get('outcome'), (None, 'candidate', 'unverified'), tag)
+        self.assertNotIn('visual_place', identity, tag)
+        named = {(identity.get('candidate_place') or {}).get('place_id')}
+        named.update(a['place_id'] for a in identity.get('alternatives', []))
+        self.assertFalse(named & {row['place_id'] for row in body.get('nearby', [])}, tag)
+
+    def probable(self, body):
+        """The place id of a probable match as released (a candidate with the "not confirmed" sentence), else None."""
+        if not body.get('message_ar', '').startswith(recognition_v3.POSSIBLE_AR):
+            return None
+        self.assertEqual(body['identity']['outcome'], 'candidate')
+        return body['identity']['candidate_place']['place_id']
 
 
 class HallucinationGridTests(SafetyBase):
@@ -80,7 +87,7 @@ class HallucinationGridTests(SafetyBase):
                        dict(described(place(21, 'منى', 'Mina', 'مشاعر')), recognition_enabled=0)]
         self.geo = [geo(pid, confirmed=0, accuracy=None) for pid in (6, 7, 8, 9)]
 
-    def test_no_case_of_the_grid_carries_record_text(self):
+    def test_no_case_of_the_grid_carries_a_record(self):
         cases = list(itertools.product(self.NAMES, (0.8, 0.85, 0.9, 0.95, 0.99), ('makkah', 'unknown'), (False, True)))
         self.assertEqual(len(cases), 100)
         offered = []
@@ -90,10 +97,10 @@ class HallucinationGridTests(SafetyBase):
             tag = f'{en} {confidence} {city} sign={sign}'
             self.assertIs(body['identity_verified'], False, tag)
             self.assert_safe(body, tag)
-            if body['visual_place'] is not None:
+            if self.probable(body) is not None:
                 offered.append((en, confidence, city, sign))
-        # Known residual, by design: a strong wrong name with city "makkah" is still OFFERED as a probable match
-        # (name and picture, no text). Never more than the 21 cases of the audit, and only that pattern.
+        # Known residual, by design: a strong wrong name with city "makkah" is still LISTED as a possibility, with the
+        # "not confirmed" sentence. Never more than the 21 cases of the audit, and only that pattern.
         self.assertLessEqual(len(offered), 21)
         self.assertTrue(all(c >= 0.9 and city == 'makkah' for _, c, city, _ in offered), offered)
 
@@ -111,13 +118,14 @@ class EveryLandmarkTests(SafetyBase):
         for pid, ar, en in CATALOGUE:
             body = self.ask(name_ar=ar, name_en=en, confidence=0.97)
             with self.subTest(en):
-                if pid in (7, 8, 9):    # look-alike mountains: never a match on the name alone
-                    self.assertEqual(body['identity']['outcome'], 'candidate')
-                    self.assertIsNone(body['visual_place'])
+                self.assertEqual(body['identity']['outcome'], 'candidate')
+                self.assertEqual(body['identity']['candidate_place']['place_id'], pid)
+                self.assert_safe(body, en)
+                if pid in (7, 8, 9):    # look-alike mountains: never a probable match on the name alone
+                    self.assertIsNone(self.probable(body))
                     self.assertEqual({a['place_id'] for a in body['identity']['alternatives']} | {pid}, {7, 8, 9})
                 else:
-                    self.assertEqual(body['identity']['outcome'], 'visual_match')
-                    self.assertEqual(body['visual_place']['id'], pid)
+                    self.assertEqual(self.probable(body), pid)
 
     def test_a_live_position_on_unconfirmed_coordinates_never_verifies(self):
         for pid, ar, en in CATALOGUE:
@@ -125,12 +133,13 @@ class EveryLandmarkTests(SafetyBase):
             self.assertIs(body['identity_verified'], False, en)
             self.assert_safe(body, en)
 
-    def test_the_kaaba_is_shown_as_a_part_of_the_haram_and_never_verified(self):
+    def test_the_kaaba_is_named_as_a_part_of_the_haram_and_never_verified(self):
         self.geo = [geo(6)]
         body = self.ask(HARAM, 'capture_gps', mode='camera', name_ar='الكعبة المشرفة', name_en='Kaaba', confidence=0.99)
         self.assertIs(body['identity_verified'], False)
-        self.assertEqual((body['visual']['name_match'], body['visual_place']['id']), ('part', 6))
-        self.assertIn('جزء من', body['message_ar'])
+        self.assertEqual((body['visual']['name_match'], self.probable(body)), ('part', 6))
+        self.assertIn('«الكعبة المشرفة» جزء من «المسجد الحرام»', body['message_ar'])
+        self.assertIn('is a part of', body['message_en'])
         self.assert_safe(body)
 
     def test_unknown_partial_or_vague_names_are_not_turned_into_a_landmark(self):
@@ -156,6 +165,38 @@ class EveryLandmarkTests(SafetyBase):
         self.assertEqual(body['place']['id'], 6)
         self.assertEqual(body['place']['description'], f'{SECRET}-description-6')
         self.assertIsNone(body['visual_place'])
+
+    def test_a_position_never_adds_the_possible_landmark_to_the_nearby_list(self):
+        # a typed position at the Haram: the Haram is nearby, and it is also the name the model gave
+        nobody = self.ask(HARAM, 'photo_location', name_ar='', name_en='', confidence=0.2)
+        self.assertIn(6, {row['place_id'] for row in nobody['nearby']})
+        named = self.ask(HARAM, 'photo_location', name_ar='المسجد الحرام', name_en='Masjid al-Haram', confidence=0.97)
+        self.assertEqual(self.probable(named), 6)
+        self.assertNotIn(6, {row['place_id'] for row in named['nearby']})
+        self.assertTrue(named['nearby'])        # other places near the position stay listed
+        self.assert_safe(named)
+
+    def test_a_position_never_raises_a_possibility(self):
+        for where, source in ((None, None), (HARAM, 'photo_location'), (HARAM, 'capture_gps')):
+            body = self.ask(where, source, mode='camera' if source == 'capture_gps' else 'gallery',
+                            name_ar='المسجد الحرام', name_en='Masjid al-Haram', confidence=0.97)
+            self.assertIs(body['identity_verified'], False)
+            self.assertEqual(self.probable(body), 6)
+
+
+class ReleaseSwitchTests(SafetyBase):
+    def test_unconfirmed_records_are_off_as_released(self):
+        patch.stopall()
+        self.assertIs(recognition_v3.SHOW_UNCONFIRMED_RECORD, False)
+
+    def test_with_the_switch_on_the_record_still_travels_without_its_text(self):
+        patch.object(recognition_v3, 'SHOW_UNCONFIRMED_RECORD', True).start()
+        body = self.ask(name_ar='مسجد نمرة', name_en='Namirah Mosque', confidence=0.97)
+        visual = body['visual_place']
+        self.assertEqual((body['identity']['outcome'], visual['id']), ('visual_match', 15))
+        self.assertLessEqual(set(visual), set(recognition_v3.VISUAL_PLACE_FIELDS) |
+                             {'description', 'description_en', 'historical_info', 'historical_info_en'})
+        self.assertNotIn(SECRET, json.dumps(body, ensure_ascii=False))
 
 
 class RandomAnswerTests(SafetyBase):
@@ -184,7 +225,7 @@ class RandomAnswerTests(SafetyBase):
                 continue
             self.assertIs(body['identity_verified'], False, index)
             self.assert_safe(body, index)
-            shown += body['visual_place'] is not None
+            shown += self.probable(body) is not None
         self.assertGreater(shown, 0)    # the run really reached the probable-match branch
 
 
