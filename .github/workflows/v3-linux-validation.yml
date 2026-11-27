@@ -102,6 +102,13 @@ jobs:
             -e MAKKAH_W11_SOCKET=/sock/mysqld.sock -e MAKKAH_W11_TEST_DB="$DB" -e PYTHONPATH=.:tests mk:v3 \
             env -u APP_ENV python -B /tools/suite_runner.py 2>"$RUNNER_TEMP/suite.err" || { tail -n 40 "$RUNNER_TEMP/suite.err"; exit 1; }
 
+      - name: Hallucination grid inside the image (100 cases, two settings, contracts 2 and 3; no network)
+        if: ${{ !cancelled() && steps.db.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          docker run --rm --network none -v "$RUNNER_TEMP/src:/src" -v "$GITHUB_WORKSPACE/.github/ci/v3:/tools:ro" -w /src/backend \
+            mk:v3 env -u APP_ENV python -B /tools/grid.py /src/backend 2>"$RUNNER_TEMP/grid.err" || { tail -n 40 "$RUNNER_TEMP/grid.err"; exit 1; }
+
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         if: ${{ !cancelled() && steps.db.outcome == 'success' }}
         with:
