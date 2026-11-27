@@ -1,0 +1,156 @@
+# Verification of pull request 12 (recognition contract 3) on a GitHub-hosted Linux x86_64 runner. Test only: it reads the repository, builds the
+# image and runs checks against a throw-away database on an isolated network. No secrets, no deployment, no writes.
+name: v3-linux-validation
+
+on:
+  push:
+    branches:
+      - ci/v3-linux-validation
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v3-linux-validation
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      DB: makkah_tura_w11_test
+      BASE_DIGEST: sha256:51dafde81dbdb6ebde285137a295cf18a47ca95234fe388a343719cb97305b3d
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Runner platform
+        run: |
+          set -euo pipefail
+          uname -srm
+          test "$(uname -m)" = x86_64
+          nproc; free -h; df -h / | tail -1
+          docker version --format 'docker server {{.Server.Version}} {{.Server.Os}}/{{.Server.Arch}}'
+
+      - name: Pull the official base and database images
+        run: |
+          set -euo pipefail
+          docker pull -q python:3.14.7-slim
+          got=$(docker image inspect python:3.14.7-slim --format '{{index .RepoDigests 0}}')
+          echo "base image: $got"
+          case "$got" in *"$BASE_DIGEST"*) echo "base digest: same as the Blitz build" ;; *) echo "::warning::base image digest differs from the Blitz build" ;; esac
+          docker pull -q mariadb:11.4
+          docker image inspect mariadb:11.4 --format 'database image: {{index .RepoDigests 0}} {{.Architecture}}'
+
+      - name: Build the production image for linux/amd64
+        id: build
+        run: |
+          set -euo pipefail
+          docker build --progress=plain --platform linux/amd64 -f backend/Dockerfile -t mk:v3 backend
+          docker image inspect mk:v3 --format 'built image: {{.Os}}/{{.Architecture}} {{.Size}} bytes'
+
+      - name: Versions and locked dependencies inside the image
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          docker run --rm -i -v "$GITHUB_WORKSPACE/backend/requirements.lock:/lock:ro" mk:v3 python -B - <<'PY'
+          import platform, re, importlib.metadata as m
+          from PIL import features, __version__
+          print('inside image: python', platform.python_version(), platform.machine(), '| Pillow', __version__)
+          assert (platform.python_version(), platform.machine(), __version__) == ('3.14.7', 'x86_64', '13.0.0')
+          print('image libraries:', {k: features.version(k) for k in ('jpg', 'webp', 'zlib', 'libtiff', 'jpg_2000') if features.check(k)})
+          bad, n = [], 0
+          for line in open('/lock'):
+              r = re.match(r'^([A-Za-z0-9_.-]+)==([^ ;]+)', line.strip())
+              if r:
+                  n += 1
+                  if m.version(r[1]) != r[2]:
+                      bad.append((r[1], r[2], m.version(r[1])))
+          print('locked packages', n, '| installed differently:', bad or 'none')
+          assert not bad
+          PY
+          docker run --rm mk:v3 pip check
+
+      - name: Start MariaDB 11.4 on an isolated network
+        id: db
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/sock"
+          chmod 777 "$RUNNER_TEMP/sock"
+          ROOTPW=$(openssl rand -hex 16); APPPW=$(openssl rand -hex 16)
+          echo "::add-mask::$ROOTPW"; echo "::add-mask::$APPPW"
+          echo "APPPW=$APPPW" >> "$GITHUB_ENV"
+          docker network create --internal mk-int
+          docker run -d --name mk-db --network mk-int -e MARIADB_ROOT_PASSWORD="$ROOTPW" -v "$RUNNER_TEMP/sock:/run/mysqld" \
+            mariadb:11.4 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+          for i in $(seq 1 90); do docker exec mk-db healthcheck.sh --connect --innodb_initialized >/dev/null 2>&1 && break; sleep 2; done
+          docker exec mk-db healthcheck.sh --connect --innodb_initialized
+          docker exec -e MYSQL_PWD="$ROOTPW" mk-db mariadb -uroot -e "ALTER USER 'root'@'localhost' IDENTIFIED BY ''; CREATE USER 'app'@'%' IDENTIFIED BY '$APPPW'; GRANT SELECT,INSERT,UPDATE,DELETE ON \`$DB\`.* TO 'app'@'%';"
+          docker exec mk-db mariadb -uroot -N -e "SELECT CONCAT('database server ', VERSION())"
+          bash .github/ci/v3/load_db.sh
+
+      - name: Whole test suite inside the image (no network)
+        if: ${{ !cancelled() && steps.db.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          bash .github/ci/v3/load_db.sh
+          cp -a "$GITHUB_WORKSPACE" "$RUNNER_TEMP/src"; chmod -R a+rwX "$RUNNER_TEMP/src"
+          docker run --rm --network none -v "$RUNNER_TEMP/src:/src" -v "$RUNNER_TEMP/sock:/sock" -v "$GITHUB_WORKSPACE/.github/ci/v3:/tools:ro" -w /src/backend \
+            -e MAKKAH_W11_SOCKET=/sock/mysqld.sock -e MAKKAH_W11_TEST_DB="$DB" -e PYTHONPATH=.:tests mk:v3 \
+            env -u APP_ENV python -B /tools/suite_runner.py 2>"$RUNNER_TEMP/suite.err" || { tail -n 40 "$RUNNER_TEMP/suite.err"; exit 1; }
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        if: ${{ !cancelled() && steps.db.outcome == 'success' }}
+        with:
+          python-version: '3.14.7'
+
+      - name: Migration test that needs Docker (runner)
+        if: ${{ !cancelled() && steps.db.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          python -m pip install --quiet --disable-pip-version-check -r backend/requirements.lock
+          python -c "import platform, PIL; print('runner python', platform.python_version(), 'Pillow', PIL.__version__)"
+          cd backend
+          PYTHONPATH=.:tests python -B "$GITHUB_WORKSPACE/.github/ci/v3/suite_runner.py" test_heritage_adhkar.py 2>"$RUNNER_TEMP/docker_test.err" || { tail -n 40 "$RUNNER_TEMP/docker_test.err"; exit 1; }
+
+      - name: Run the image like production and check it from outside
+        id: smoke
+        if: ${{ !cancelled() && steps.db.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          bash .github/ci/v3/load_db.sh
+          SECRET=$(openssl rand -hex 32); echo "::add-mask::$SECRET"
+          docker run -d --name mk-app --network mk-int --memory 512m --memory-swap 512m \
+            -e DATABASE_URL="mysql://app:$APPPW@mk-db:3306/$DB" -e APP_SECRET_KEY="$SECRET" \
+            -e PUBLIC_BASE_URL=https://example.invalid -e CORS_ALLOWED_ORIGINS=https://example.invalid mk:v3
+          sleep 5
+          docker logs mk-app > "$RUNNER_TEMP/boot.log" 2>&1
+          head -n 20 "$RUNNER_TEMP/boot.log"
+          test "$(docker inspect --format '{{.State.Status}}' mk-app)" = running
+          docker run --rm --network mk-int -v "$GITHUB_WORKSPACE/.github/ci/v3:/tools:ro" mk:v3 python -B /tools/smoke.py http://mk-app:5000 /app/public_place_assets
+
+      - name: Memory, restarts and server log
+        if: ${{ !cancelled() && steps.smoke.outcome != 'skipped' }}
+        run: |
+          set -euo pipefail
+          docker exec mk-app sh -c 'echo "memory peak=$(cat /sys/fs/cgroup/memory.peak) current=$(cat /sys/fs/cgroup/memory.current) limit=$(cat /sys/fs/cgroup/memory.max) bytes"; grep -E "oom|max " /sys/fs/cgroup/memory.events' || echo "memory counters not available"
+          docker stats --no-stream --format 'now: {{.Name}} {{.MemUsage}}'
+          docker inspect --format 'app status={{.State.Status}} oom_killed={{.State.OOMKilled}} restarts={{.RestartCount}}' mk-app
+          docker logs mk-app > "$RUNNER_TEMP/app.log" 2>&1
+          count() { grep -cE "$1" "$RUNNER_TEMP/app.log" || true; }
+          echo "log lines=$(wc -l < "$RUNNER_TEMP/app.log") worker_boots=$(count 'Booting worker') tracebacks=$(count 'Traceback') http500=$(count ' 500 ') errors=$(count '\[(ERROR|CRITICAL)\]') image_rejected=$(count 'result=image_rejected')"
+          grep -oE 'result=image_rejected error_code=[a-z_]+' "$RUNNER_TEMP/app.log" | sort | uniq -c || true
+          test "$(count 'Traceback')" = 0
+          test "$(count ' 500 ')" = 0
+          test "$(count 'Booting worker')" = 1
+          test "$(docker inspect --format '{{.State.OOMKilled}}' mk-app)" = false
+
+      - name: Remove test containers
+        if: ${{ always() }}
+        run: |
+          set -euo pipefail
+          docker rm -f mk-app mk-db >/dev/null 2>&1 || true
+          docker network rm mk-int >/dev/null 2>&1 || true
