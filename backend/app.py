@@ -14,6 +14,8 @@ import os
 from collections import OrderedDict
 from threading import Condition
 import io
+import warnings
+from contextlib import closing
 import json
 import re
 import unicodedata
@@ -2771,6 +2773,62 @@ def exif_location(image):
     return lat,lon
 
 
+# Recognition uploads. Only the formats the clients send are decoded, and the format is read from the
+# bytes themselves (never the file name or Content-Type), so no other image decoder sees user data.
+RECOGNITION_MAX_PIXELS = 25_000_000
+RECOGNITION_MAX_SIDE = 16_384
+Image.MAX_IMAGE_PIXELS = RECOGNITION_MAX_PIXELS
+warnings.filterwarnings('error', category=Image.DecompressionBombWarning)
+
+
+class RejectedImage(ValueError):
+    """An upload that will not be analysed. `reason` is a fixed code for the audit line, never file data."""
+
+    def __init__(self, reason, message='صورة أو موقع غير صالح / Invalid image or photo location'):
+        super().__init__(reason)
+        self.reason, self.message = reason, message
+
+
+def sniff_image_format(raw):
+    if raw.startswith(b'\xff\xd8\xff'):
+        return 'JPEG'
+    if raw.startswith(b'\x89PNG\r\n\x1a\n'):
+        return 'PNG'
+    if raw[:4] == b'RIFF' and raw[8:12] == b'WEBP':
+        return 'WEBP'
+    return None
+
+
+def decode_recognition_upload(raw):
+    """Return (RGB image no larger than 1600 px, EXIF location or None); otherwise raise RejectedImage."""
+    kind = sniff_image_format(raw)
+    if kind is None:
+        raise RejectedImage('unsupported_format',
+                            'الصيغ المدعومة: JPG وPNG وWebP / Only JPG, PNG and WebP images are supported')
+    too_large = 'أبعاد الصورة كبيرة جدًا / Image dimensions are too large'
+    try:
+        # formats= keeps Pillow to the sniffed decoder; a multi-picture iPhone JPEG still opens as MPO.
+        with Image.open(io.BytesIO(raw), formats=(kind,)) as original:
+            width, height = original.size
+            if not (0 < width <= RECOGNITION_MAX_SIDE and 0 < height <= RECOGNITION_MAX_SIDE
+                    and width * height <= RECOGNITION_MAX_PIXELS):
+                raise RejectedImage('dimensions', too_large)
+            try:
+                exif = exif_location(original)
+            except Exception:  # unreadable metadata never rejects a readable photo
+                exif = None
+            original.load()
+            image = ImageOps.exif_transpose(original).convert('RGB')
+        image.thumbnail((1600, 1600))
+    except RejectedImage:
+        raise
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning):
+        raise RejectedImage('too_many_pixels', too_large) from None
+    except Exception:  # a damaged file can raise almost anything inside a decoder
+        raise RejectedImage('undecodable') from None
+    return image, exif
+
+
 RECOGNITION_PROVIDER_TIMEOUT_MS = 40000
 
 # One short key=value line per recognition request: codes, flags and timings only. Every value is reduced to
@@ -3097,13 +3155,9 @@ def register_recognition(app,connect,get_client):
             return jsonify(serial(dict(success=True,status=status,identity_verified=verified,message_ar=ar,message_en=en,**kwargs))),200
         if 'image' not in request.files:return jsonify(success=False,error='الصورة مطلوبة / Image required',error_code='invalid_request'),400
         try:
-            raw=request.files['image'].read(10*1024*1024+1)
+            with closing(request.files['image']) as upload:raw=upload.read(10*1024*1024+1)
             if len(raw)>10*1024*1024:return jsonify(success=False,error='حجم الصورة يتجاوز 10 MB / Image too large',error_code='image_too_large'),413
-            with Image.open(io.BytesIO(raw)) as original:
-                if original.width*original.height>25_000_000:raise ValueError('Image dimensions too large')
-                try:exif=exif_location(original)
-                except (ValueError,TypeError,KeyError,ZeroDivisionError):exif=None
-                original.load();image=ImageOps.exif_transpose(original).convert('RGB');image.thumbnail((1600,1600))
+            image,exif=decode_recognition_upload(raw)
             contract=recognition_contract_version(request.form)
             declared=declared_source=None
             if request.form.get('photo_latitude') is not None:
@@ -3127,6 +3181,9 @@ def register_recognition(app,connect,get_client):
             trace.update(has_location=location is not None,source=source)
             if location and not inside_makkah(*location):
                 return answer('outside_makkah','موقع الصورة خارج نطاق مكة والمشاعر المحدد للتطبيق.','Photo location is outside the configured Makkah and sacred sites scope.')
+        except RejectedImage as e:
+            audit_recognition(result='image_rejected',error_code=e.reason)
+            return jsonify(success=False,error=e.message,error_code='invalid_request'),400
         except (UnidentifiedImageError,OSError,ValueError,KeyError,Image.DecompressionBombError) as e:
             return jsonify(success=False,error='صورة أو موقع غير صالح / Invalid image or photo location',error_code='invalid_request'),400
         client=get_client()
