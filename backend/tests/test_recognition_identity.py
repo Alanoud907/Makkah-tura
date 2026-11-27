@@ -419,7 +419,8 @@ class IdentityV2Tests(unittest.TestCase):
         self.assertFalse(any('place_geo' in q for q in self.queries))
 
     def test_invalid_contract_version_is_rejected(self):
-        for value in ('3', '0', 'abc', '2.0'):
+        # '3' is the visual/geo-separated contract (see test_recognition_v3.py); '4' does not exist.
+        for value in ('4', '0', 'abc', '2.0', '3.0'):
             with self.subTest(value=value):
                 response = self.post(v2=False, contract_version=value)
                 self.assertEqual(response.status_code, 400)

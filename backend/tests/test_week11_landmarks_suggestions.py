@@ -372,7 +372,7 @@ class MigrationContractTests(unittest.TestCase):
         for table in ('place_suggestion_images', 'place_suggestions', 'place_relations', 'place_category_links', 'place_categories'):
             self.assertIn(f'DROP TABLE IF EXISTS `{table}`', rollback)
         app_source = (BACKEND / 'app.py').read_text(encoding='utf8')
-        self.assertIn("places=landmark_catalog.recognition_pool(cursor.fetchall())", app_source)
+        self.assertIn("places=landmark_catalog.recognition_pool(all_places)", app_source)   # all_places only ever LOWERS a v3 result
         self.assertEqual(LC.recognition_pool([{'id': 1}, {'id': 2, 'recognition_enabled': 0}]), [{'id': 1}])
 
 

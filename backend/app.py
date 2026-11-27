@@ -40,6 +40,7 @@ from database import get_db_connection
 from review_content import register_content_routes
 from heritage_content import register_heritage_routes
 import landmark_catalog
+import recognition_v3
 from place_suggestions import register_suggestion_routes
 from admin_content import register_admin_content
 from flask import Flask, jsonify, request
@@ -2731,6 +2732,8 @@ SCHEMA={'type':'object','properties':{
  'confidence':{'type':'number'}, 'name_ar':{'type':'string'},'name_en':{'type':'string'},
  'summary_ar':{'type':'string'},'summary_en':{'type':'string'}},
  'required':['is_place','city_assessment','confidence','name_ar','name_en','summary_ar','summary_en']}
+# Contract 3 asks for two more fields; contracts 1 and 2 keep sending SCHEMA unchanged.
+SCHEMA_V3=recognition_v3.extend_schema(SCHEMA)
 
 
 def inside_makkah(lat,lon):
@@ -2868,7 +2871,7 @@ def provider_image_part(image):
 
 
 
-def generate_with_recovery(client, prompt, image, logger):
+def generate_with_recovery(client, prompt, image, logger, schema=None):
     """Two SDK calls maximum; optional fallback only after transient failures."""
     primary = os.getenv('GEMINI_MODEL', 'gemini-3.8-flash').strip() or 'gemini-3.8-flash'
     fallback = os.getenv('GEMINI_FALLBACK_MODEL', '').strip()
@@ -2878,7 +2881,7 @@ def generate_with_recovery(client, prompt, image, logger):
             response = client.models.generate_content(
                 model=model, contents=[prompt, provider_image_part(image)],
                 config=types.GenerateContentConfig(
-                    response_mime_type='application/json', response_schema=SCHEMA,
+                    response_mime_type='application/json', response_schema=schema or SCHEMA,
                     temperature=0.1,
                     thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW),
                     # Disable nested SDK retries: the loop owns the retry budget.
@@ -2921,7 +2924,7 @@ def validate_recognition_response(response):
         if not isinstance(data.get(key),str) or len(data[key])>4000:raise ValueError('Invalid text')
     return data
 
-def cached_visual_analysis(client, prompt, image, raw, logger):
+def cached_visual_analysis(client, prompt, image, raw, logger, schema=None):
     config = [os.getenv('GEMINI_MODEL', 'gemini-3.8-flash'),
               os.getenv('GEMINI_FALLBACK_MODEL', ''), prompt]
     key = hashlib.sha256(raw + json.dumps(config, ensure_ascii=False).encode()).hexdigest()
@@ -2944,7 +2947,7 @@ def cached_visual_analysis(client, prompt, image, raw, logger):
             raise RecognitionPendingError()
         _RECOGNITION_PENDING.add(key)
     try:
-        data = validate_recognition_response(generate_with_recovery(client, prompt, image, logger))
+        data = validate_recognition_response(generate_with_recovery(client, prompt, image, logger, schema))
         with _RECOGNITION_CONDITION:
             _RECOGNITION_CACHE[key] = (time.monotonic() + _RECOGNITION_CACHE_TTL, json.dumps(data))
             _RECOGNITION_CACHE.move_to_end(key)
@@ -3029,7 +3032,7 @@ def recognition_identity_config():
 def recognition_contract_version(form):
     raw=form.get('contract_version')
     if raw in (None,''):return 1
-    if raw in ('1','2'):return int(raw)
+    if raw in ('1','2','3'):return int(raw)
     raise ValueError('Invalid contract version')
 
 
@@ -3146,12 +3149,13 @@ def register_recognition(app,connect,get_client):
         def elapsed_ms(since):return round((time.monotonic()-since)*1000)
         def answer(status,ar,en,**kwargs):
             verified=kwargs.pop('identity_verified',False)
-            if contract==2:kwargs['contract_version']=2
+            if contract>=2:kwargs['contract_version']=contract
             verdict=kwargs.get('identity') or {}
             audit_recognition(result=status,contract=contract,outcome=verdict.get('outcome'),reasons=verdict.get('reasons'),
                 name_match=verdict.get('name_match'),confidence=trace.get('confidence'),cache_hit=trace.get('cache_hit'),
                 provider_ms=trace.get('provider_ms'),total_ms=elapsed_ms(started),has_location=trace.get('has_location'),
-                location_source=trace.get('source'))
+                location_source=trace.get('source'),geo_status=(kwargs.get('geo') or {}).get('status'),
+                visual_match=(kwargs.get('visual') or {}).get('name_match'))
             return jsonify(serial(dict(success=True,status=status,identity_verified=verified,message_ar=ar,message_en=en,**kwargs))),200
         if 'image' not in request.files:return jsonify(success=False,error='الصورة مطلوبة / Image required',error_code='invalid_request'),400
         try:
@@ -3167,7 +3171,7 @@ def register_recognition(app,connect,get_client):
             # Location source policy. v2: a device measurement taken at capture
             # (capture_gps) is primary and EXIF GPS is only cross-checked; otherwise
             # EXIF is used when present, then a manual location. v1 keeps EXIF first.
-            if contract==2 and declared_source=='capture_gps':
+            if contract>=2 and declared_source=='capture_gps':
                 location,source=declared,declared_source
             elif exif:
                 location,source=exif,'photo_exif'
@@ -3188,16 +3192,23 @@ def register_recognition(app,connect,get_client):
             return jsonify(success=False,error='صورة أو موقع غير صالح / Invalid image or photo location',error_code='invalid_request'),400
         client=get_client()
         if client is None:return jsonify(success=False,error='خدمة التعرف غير متاحة مؤقتًا / Recognition service is temporarily unavailable',error_code='provider_not_configured'),503
-        places=[];geo_rows=[];db_available=True;connection=cursor=None
+        places=[];all_places=[];geo_rows=[];relation_rows=[];db_available=True;connection=cursor=None
         try:
             connection=connect();cursor=connection.cursor(dictionary=True)
-            cursor.execute('SELECT * FROM places ORDER BY id');places=landmark_catalog.recognition_pool(cursor.fetchall())
-            if contract==2:
+            cursor.execute('SELECT * FROM places ORDER BY id');all_places=cursor.fetchall()
+            places=landmark_catalog.recognition_pool(all_places)
+            if contract>=2:
                 try:
                     cursor.execute('SELECT place_id,latitude,longitude,accuracy_m,confirmed,checked_on FROM place_geo ORDER BY place_id,id')
                     geo_rows=cursor.fetchall()
                 except Exception:
                     geo_rows=[];app.logger.warning('Recognition v2 continuing without coordinate documentation')
+            if contract==3:
+                try:
+                    cursor.execute('SELECT place_id,related_place_id,relation FROM place_relations')
+                    relation_rows=cursor.fetchall()
+                except Exception:
+                    relation_rows=[]
         except Exception:
             db_available=False;app.logger.warning('Recognition continuing without database enrichment')
         finally:
@@ -3214,13 +3225,14 @@ is_place يحدد هل الصورة تعرض مكانًا، وليس وجه شخ
 confidence تقدير ثقتك في تحديد اسم المكان؛ لا تمثل دقة مضمونة.
 summary_ar وsummary_en جملة واحدة قصيرة لكل لغة، بحد أقصى 160 حرفًا. إذا كان الاسم من أمثلة القاعدة اترك الملخصين فارغين؛ التطبيق يجلب الوصف المعتمد. لا تخترع تاريخًا أو ساعات عمل
 أو عنوانًا أو إحداثيات أو مصدرًا. الصور غير الواضحة تحتاج تحديد الموقع.
-أمثلة القاعدة: '''+json.dumps(names,ensure_ascii=False)
+'''+(recognition_v3.PROMPT_RULES if contract==3 else '')+'''أمثلة القاعدة: '''+json.dumps(names,ensure_ascii=False)
         provider_started=time.monotonic()
         def provider_failed(code,**extra):
             audit_recognition(result='provider_error',error_code=code,contract=contract,provider_ms=elapsed_ms(provider_started),
                 total_ms=elapsed_ms(started),has_location=trace.get('has_location'),**extra)
         try:
-            data, analysis_cached=cached_visual_analysis(client, prompt, image, raw, app.logger)
+            schema_args=(SCHEMA_V3,) if contract==3 else ()
+            data, analysis_cached=cached_visual_analysis(client, prompt, image, raw, app.logger, *schema_args)
             confidence=float(data['confidence'])
             city=data['city_assessment']
             trace.update(confidence=round(confidence,2),cache_hit=analysis_cached,provider_ms=elapsed_ms(provider_started))
@@ -3273,6 +3285,68 @@ summary_ar وsummary_en جملة واحدة قصيرة لكل لغة، بحد أ
         if city=='outside' and confidence>=0.8:
             return answer('outside_makkah','تشير الصورة إلى مكان خارج مكة. تحققي من الصورة أو موقع تصويرها.','The image appears to show a place outside Makkah. Check the photo and its location.')
         v2=dict(place=None,place_id=None)
+        if contract==3:
+            # Contract v3: the visual result and the geographic check are separate blocks (recognition_v3.py).
+            config=recognition_identity_config()
+            try:
+                verdict=recognition_v3.evaluate_v3(recognition_v3.sanitize_extras(data),places,geo_rows,location,source,
+                    location_metadata,normalize=normal,verify=evaluate_identity,distance_m=distance_m,config=config,
+                    other_location=other_location,relations=relation_rows,all_places=all_places)
+                nearby=recognition_nearby(location,places,config)
+            except Exception as error:
+                app.logger.warning('Recognition v3 evaluation failed: %s', type(error).__name__)
+                verdict=None;nearby=[]
+            if verdict is None:
+                verdict=dict(outcome='unverified',matched=None,visual_place=None,
+                    identity=dict(outcome='unverified',reasons=['evaluation_error'],visual_reasons=[],geo_reasons=[],
+                        other_reasons=['evaluation_error'],name_match='none',distance_m=None,radius_m=None,accuracy_m=None,
+                        confidence_band='low'),
+                    visual=dict(outcome='not_matched',name_match='none',confidence=round(confidence,2),
+                        confidence_band='low',reasons=[]),
+                    geo=dict(status='unchecked',source=source,source_strength='none',proximity='unknown',distance_m=None,
+                        accuracy_m=None,radius_m=None,reasons=['evaluation_error']),
+                    message_ar='تعذر تقييم الأدلة؛ لم تُحدَّد هوية المكان.',
+                    message_en='The evidence could not be evaluated; the place identity was not established.')
+            identity=verdict['identity']
+            v3=dict(identity=identity,visual=verdict['visual'],geo=verdict['geo'],nearby=nearby,place=None,place_id=None,
+                visual_place=None)
+            matched=verdict['matched']
+            record_missing=False
+            if matched is not None:
+                try:detail=(_read_places(matched['id']) or [None])[0]
+                except Exception:detail=None
+                if detail is not None:
+                    v3.update(identity_verified=True,place_id=matched['id'],place=detail)
+                else:
+                    # Never claim a verified identity without the MySQL record.
+                    identity.update(outcome='candidate',reasons=['place_record_unavailable'],
+                        other_reasons=['place_record_unavailable'],candidate_place=recognition_v3._compact(matched))
+                    record_missing=True
+            if verdict['visual_place'] is not None:
+                try:detail=(_read_places(verdict['visual_place']['id']) or [None])[0]
+                except Exception:detail=None
+                if detail is not None:
+                    # Unconfirmed: the record's identity only, never its description or history.
+                    v3['visual_place']=recognition_v3.public_visual_place(detail)
+                else:
+                    identity.update(outcome='candidate',
+                        other_reasons=list(identity.get('other_reasons',[]))+['place_record_unavailable'])
+                    identity['reasons']=list(identity['reasons'])+['place_record_unavailable']
+                    identity.pop('visual_place',None)
+                    record_missing=True
+            ar,en=verdict['message_ar'],verdict['message_en']
+            if record_missing:
+                ar,en=('تعذر قراءة سجل المعلم من قاعدة البيانات؛ لا تُعرض معلوماته ولا يُؤكَّد.',
+                       'The landmark record could not be read from the database; its details are not shown and it is not confirmed.')
+            if location is None and identity['outcome']=='unverified':
+                return answer('needs_location',ar,en,source='unverified',**v3)
+            return answer('makkah_scene',ar,en,
+                landmark='مكان غير محدد',landmark_en='Unidentified place',
+                description_ar='وصف عام غير مؤكد: لم يمكن التحقق من هوية المكان المصوّر.',
+                description_en='Unverified general description: the photographed place identity could not be verified.',
+                source='unverified',location_basis=source,analysis_cached=analysis_cached,database_available=db_available,
+                photo_location=(None if location is None else {'latitude':location[0],'longitude':location[1]}),
+                location_metadata=location_metadata,**v3)
         if contract==2:
             try:
                 identity,matched=evaluate_identity(data,places,geo_rows,location,source,location_metadata,other_location=other_location)
