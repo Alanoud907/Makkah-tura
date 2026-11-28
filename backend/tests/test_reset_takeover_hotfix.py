@@ -185,6 +185,42 @@ class ResetTakeoverHotfixTests(unittest.TestCase):
         self.assertEqual(response.status_code, 500)
         self.assertNotIn('database away', response.get_data(as_text=True))
 
+    # ---- found by the independent review: padding past the length bound skipped the account lookup ------------------
+    PROTECTED = ('/login', '/register', '/forgot-password', '/verify-reset-code', '/reset-password')
+
+    def test_padded_oversize_and_surrogate_addresses_are_refused_before_any_work(self):
+        local, domain = self.victim.split('@')
+        addresses = [' ' * 1100 + self.victim, self.victim + '\t' * 1100,
+                     ' ' * 1100 + local[:3] + '\ufe70' * 2 + local[3:] + '@' + domain,
+                     local + '\u200b' * 1100 + '@' + domain, '\ud800' + self.victim]
+        for path in self.PROTECTED:
+            for typed in addresses:
+                self.clear_limits()
+                response = self.post(path, email=typed, password=PASSWORD, code='123456', reset_token='x' * 43,
+                                     new_password='New-secret-2', name='x', user_type='visitor')
+                self.assertEqual(response.status_code, 400, (path, ascii(typed[-40:])))
+                self.assertNotIn('token', response.get_json())
+        self.assertEqual(self.mail, [])
+        self.assertEqual(self.resets(), [])
+
+    def test_padding_cannot_buy_new_password_guesses_even_after_the_account_is_locked(self):
+        for _ in range(10):
+            self.assertEqual(self.post('/login', email=self.victim, password='wrong-password').status_code, 401)
+        self.assertEqual(self.post('/login', email=self.victim, password=PASSWORD).status_code, 429)
+        for padded in (' ' * 1100 + self.victim, self.victim + ' ' * 5000):
+            self.assertEqual(self.post('/login', email=padded, password=PASSWORD).status_code, 400)
+        self.assertEqual(self.post('/login', email=self.other, password=PASSWORD).status_code, 200)
+        self.assertEqual(self.post('/login', email=self.victim, password=PASSWORD).status_code, 429)
+
+    def test_short_spellings_the_python_key_misses_still_count_on_the_account(self):
+        local, domain = self.victim.split('@')
+        forms = [local[:i] + '\ufe70' * n + local[i:] + '@' + domain for n in (1, 2) for i in range(1, 7)]
+        for typed in forms:
+            rows = query('SELECT id FROM users WHERE email = %s', (typed.strip().lower(),))
+            self.assertEqual([r['id'] for r in rows], [self.ids['victim']], ascii(typed))
+        statuses = [self.post('/login', email=typed, password='wrong-password').status_code for typed in forms]
+        self.assertEqual(statuses, [401] * 10 + [429] * 2)
+
     # ---- defect 2: destination --------------------------------------------------------------------------------------
     def test_the_code_is_mailed_to_the_stored_address_only(self):
         for typed in spellings(self.victim)[1:4]:

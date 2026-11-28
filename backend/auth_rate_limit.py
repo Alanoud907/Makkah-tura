@@ -11,8 +11,9 @@ non-Latin collation classes, e.g. 4 Arabic letter groups, were not unified). In 
 same generic 500 SERVER_ERROR that a database outage gives every other endpoint (fail closed: it must never turn a
 known account into a fresh bucket). Only when app.testing is True the failure falls back to canonical_email, so the
 DB-less/mocked tests keep their meaning; tests of the real path set AUTH_RATE_IDENTITY_TEST_FALLBACK=False. When no
-resolver is configured (standalone use) canonical_email is the key; AUTH_RATE_IDENTITY=python switches the lookup off
-(rollback without a redeploy of code: the previous behaviour, with its known non-Latin gap).
+resolver is configured (standalone use) canonical_email is the key. There is deliberately no setting that turns the
+lookup off: the Python key alone lets short look-alike spellings open new allowances. Addresses longer than
+MAX_EMAIL_INPUT or holding lone surrogates are refused with 400 before any lookup or handler.
 
 Optional per-client limiter (S-12, default OFF). With AUTH_RATE_CLIENT_HEADER unset behaviour is exactly the one above.
 Set it to the NAME of the request header in which the TRUSTED proxy puts the client address, e.g. "CF-Connecting-IP"
@@ -275,8 +276,6 @@ def configure_auth_rate_limit(app, audit=None, clock=time.monotonic, read_user=N
     if resolve_account is None and connect is not None:
         def resolve_account(email):
             return resolve_identity(connect, email)
-    if os.getenv('AUTH_RATE_IDENTITY', '').strip().lower() == 'python':
-        resolve_account = None  # operator kill switch: the release-2 Python key, no extra DB round trip
     per_email, backstop = {}, {}
     for endpoint, (prefix, limit, window) in PROTECTED.items():
         per_email[endpoint] = FailureLimiter(
@@ -359,6 +358,12 @@ def configure_auth_rate_limit(app, audit=None, clock=time.monotonic, read_user=N
             retry, scope = backstop[endpoint].admit('*'), 'global'
         if not retry:
             payload = request.get_json(silent=True)
+            # Refuse, before any work, an address that cannot be a real one (users.email is varchar(150)). Measured on
+            # the raw text: padding would otherwise skip the account lookup while the handler still finds the account.
+            typed = payload.get('email') if isinstance(payload, dict) else None
+            if isinstance(typed, str) and (len(typed) > MAX_EMAIL_INPUT
+                                           or any(0xD800 <= ord(ch) <= 0xDFFF for ch in typed)):
+                return jsonify(success=False, error='البريد الإلكتروني غير صالح / Invalid email address'), 400
             email = normalize_email(payload)
             if email is not None:
                 # surrogatepass: المحدِّد نفسه لا يرمي UnicodeEncodeError عند surrogate منفرد (\ud800).

@@ -297,13 +297,13 @@ class IdentityWithMockResolverTests(unittest.TestCase):
             self.assertEqual(client.post('/forgot-password', json={'email': email}).status_code, 400)
         self.assertEqual(client.post('/forgot-password', json={'email': 'ali@x.test'}).status_code, 429)
 
-    def test_kill_switch_restores_the_python_key_without_touching_the_database(self):
-        connect = Mock(side_effect=AssertionError('database must not be used'))
+    def test_no_setting_turns_the_account_lookup_off(self):
+        connect = Mock(side_effect=RuntimeError('database away'))
         app = make_app({'AUTH_RATE_IDENTITY': 'python'}, clock=Clock(), connect=connect)
-        client = app.test_client()
-        for email in ('ali@x.test', 'ALÍ@x.test'):
-            self.assertEqual(client.post('/forgot-password', json={'email': email}).status_code, 400)
-        connect.assert_not_called()
+        app.config['AUTH_RATE_IDENTITY_TEST_FALLBACK'] = False
+        self.assertEqual(app.test_client().post('/forgot-password', json={'email': 'ali@x.test'}).status_code, 500)
+        connect.assert_called_once()
+        self.assertEqual(app.handled, [])
 
     def test_identity_is_not_cached_across_requests(self):
         resolver = Mock(side_effect=[(9, 'w')] * 3 + [(None, 'w')])
