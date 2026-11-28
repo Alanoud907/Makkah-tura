@@ -788,6 +788,19 @@ def forgot_password():
                     "البريد الإلكتروني مطلوب",
             }), 400
 
+        # Without working mail no code can reach its owner: create none (nothing to guess) and answer every
+        # address alike, without telling the client about the server settings.
+        if (
+            not SMTP_HOST
+            or not SMTP_USERNAME
+            or not SMTP_PASSWORD
+            or not SMTP_FROM
+        ):
+            return jsonify({
+                "success": False,
+                "error": SERVER_ERROR,
+            }), 500
+
         connection = get_db_connection()
 
         cursor = connection.cursor(
@@ -796,7 +809,7 @@ def forgot_password():
 
         cursor.execute(
             """
-            SELECT id
+            SELECT id, email
             FROM users
             WHERE email = %s
             """,
@@ -900,20 +913,10 @@ def forgot_password():
         # إرسال رمز التحقق بالبريد
         # -------------------------------------------------
 
-        if (
-            not SMTP_HOST
-            or not SMTP_USERNAME
-            or not SMTP_PASSWORD
-            or not SMTP_FROM
-        ):
-            return jsonify({
-                "success": False,
-                "error":
-                    "إعدادات SMTP غير موجودة في .env",
-            }), 500
-
+        # Send to the stored address, never to the typed one: the column collation matches look-alike
+        # spellings (accents, case, zero-width characters) of the same account.
         _send_password_reset_email(
-            email,
+            user["email"],
             code,
         )
 
@@ -3395,7 +3398,8 @@ landmark_catalog.register_category_routes(app)
 # lambda: resolved at call time (same connection factory the rest of the app uses).
 register_suggestion_routes(app, lambda: get_db_connection(), _read_auth_user, _read_admin_user)
 configure_recognition_access(app, lambda: _read_auth_user(optional=False), audit_recognition)
-configure_auth_rate_limit(app, audit_recognition, read_user=lambda: _read_auth_user(optional=False))
+configure_auth_rate_limit(app, audit_recognition, read_user=lambda: _read_auth_user(optional=False),
+                          connect=lambda: get_db_connection())
 register_recognition(app, get_db_connection, lambda: client)
 app.config['MAX_CONTENT_LENGTH'] = 12 * 1024 * 1024
 
