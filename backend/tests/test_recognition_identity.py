@@ -103,6 +103,9 @@ class IdentityV2Tests(unittest.TestCase):
         APP._test_connect.reset_mock()
         APP._test_connect.side_effect = lambda: FakeConnection(self)
         self.addCleanup(patch.stopall)
+        # These tests check the location rules, which apply once independent visual evidence exists. None exists in the
+        # released code (see test_recognition_v3_safety.py), so the rule is satisfied here on purpose.
+        patch.object(APP, 'independent_visual_evidence', return_value=True).start()
         self.analysis = dict(is_place=True, city_assessment='makkah', confidence=0.95,
                              name_ar='المسجد الحرام', name_en='Masjid al-Haram',
                              summary_ar='', summary_en='')
@@ -419,7 +422,8 @@ class IdentityV2Tests(unittest.TestCase):
         self.assertFalse(any('place_geo' in q for q in self.queries))
 
     def test_invalid_contract_version_is_rejected(self):
-        for value in ('3', '0', 'abc', '2.0'):
+        # '3' is the visual/geo-separated contract (see test_recognition_v3.py); '4' does not exist.
+        for value in ('4', '0', 'abc', '2.0', '3.0'):
             with self.subTest(value=value):
                 response = self.post(v2=False, contract_version=value)
                 self.assertEqual(response.status_code, 400)
