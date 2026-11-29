@@ -1,5 +1,89 @@
 {
  "verified_on": "2026-11-29",
+ "google_place_ids": {
+  "6": {
+   "place_id": "ChIJk7Q_TbcEwhURhUcJjk_50VU",
+   "distance_m": 112
+  },
+  "7": {
+   "place_id": "ChIJPwNL_DsDwhURqdUINYAb04U",
+   "distance_m": 26
+  },
+  "8": {
+   "place_id": "ChIJC7NJKAgDwhURZU_wuW3mta4",
+   "distance_m": 299
+  },
+  "9": {
+   "place_id": "ChIJEULvngsFwhURNf7liuDCCKU",
+   "distance_m": 754
+  },
+  "10": {
+   "place_id": "ChIJAzWFNg8EwhURtJe38kbLo9Y",
+   "distance_m": 229
+  },
+  "11": {
+   "place_id": "ChIJsx7o2XIEwhURzyvKs9ZFxzc",
+   "distance_m": 44
+  },
+  "13": {
+   "place_id": "ChIJ89pyBpEGwhUREyH9bgvjY1w",
+   "distance_m": 4
+  },
+  "14": {
+   "place_id": "ChIJIxla5hr96RURsXDK1qQK-gA",
+   "distance_m": 11
+  },
+  "15": {
+   "place_id": "ChIJi9FI-psHwhURBxX6sks9GLo",
+   "distance_m": 3
+  },
+  "16": {
+   "place_id": "ChIJEas6Wd0dwhURhHWjm8YqEN4",
+   "distance_m": 5
+  },
+  "17": {
+   "place_id": "ChIJ1YFfUKYEwhURkc_OpjkJxQg",
+   "distance_m": 4
+  },
+  "20": {
+   "place_id": "ChIJHXldu8AbwhURLiacbGgOg78",
+   "distance_m": 6
+  },
+  "jabal-omar-mall": {
+   "place_id": "ChIJB7Rt07UEwhUR_QAslBTpNco",
+   "distance_m": 8
+  },
+  "al-hijaz-mall": {
+   "place_id": "ChIJlx9q6Q4bwhURFerTvQup53U",
+   "distance_m": 7
+  },
+  "abraj-al-bait-mall": {
+   "place_id": "ChIJ8_qhozgFwhURon8ib7rSgLE",
+   "distance_m": 165
+  },
+  "tomor-makkah": {
+   "place_id": "ChIJP41cGAAFwhURoH-86nN2Oq8",
+   "distance_m": 222
+  },
+  "haram-library": {
+   "place_id": "ChIJhUd1pxEPwhURcwrhRBdylgg",
+   "distance_m": 51
+  },
+  "grand-mosque-library": {
+   "place_id": "ChIJE7O_AbcEwhUR-Bu5iWDBlfI",
+   "distance_m": 20
+  },
+  "ibn-baz-library": {
+   "place_id": "ChIJJbwYCIcEwhUR7MA5ldffuQY",
+   "distance_m": 20
+  }
+ },
+ "google_not_mapped": {
+  "12": "لم تُظهر الأداة إلا شارع مزدلفة أو نقاط خدمات",
+  "abdul-samad-al-qurashi": "لم يظهر فرع داخل جبل عمر",
+  "reef-perfumes": "لم يظهر المحل",
+  "hira-district-shops": "المعرّف المتاح للحي كله لا للمتاجر"
+ },
  "not_added": [
   {
    "name": "سوق العتيبية",

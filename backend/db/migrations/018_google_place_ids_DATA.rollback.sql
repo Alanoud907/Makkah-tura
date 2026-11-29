@@ -1,0 +1,21 @@
+-- Rollback of 018.
+SET NAMES utf8mb4;
+DELETE FROM `place_external_ids` WHERE `provider` = 'google_places' AND `external_id` = 'ChIJk7Q_TbcEwhURhUcJjk_50VU';
+DELETE FROM `place_external_ids` WHERE `provider` = 'google_places' AND `external_id` = 'ChIJPwNL_DsDwhURqdUINYAb04U';
+DELETE FROM `place_external_ids` WHERE `provider` = 'google_places' AND `external_id` = 'ChIJC7NJKAgDwhURZU_wuW3mta4';
+DELETE FROM `place_external_ids` WHERE `provider` = 'google_places' AND `external_id` = 'ChIJEULvngsFwhURNf7liuDCCKU';
+DELETE FROM `place_external_ids` WHERE `provider` = 'google_places' AND `external_id` = 'ChIJAzWFNg8EwhURtJe38kbLo9Y';
+DELETE FROM `place_external_ids` WHERE `provider` = 'google_places' AND `external_id` = 'ChIJsx7o2XIEwhURzyvKs9ZFxzc';
+DELETE FROM `place_external_ids` WHERE `provider` = 'google_places' AND `external_id` = 'ChIJ89pyBpEGwhUREyH9bgvjY1w';
+DELETE FROM `place_external_ids` WHERE `provider` = 'google_places' AND `external_id` = 'ChIJIxla5hr96RURsXDK1qQK-gA';
+DELETE FROM `place_external_ids` WHERE `provider` = 'google_places' AND `external_id` = 'ChIJi9FI-psHwhURBxX6sks9GLo';
+DELETE FROM `place_external_ids` WHERE `provider` = 'google_places' AND `external_id` = 'ChIJEas6Wd0dwhURhHWjm8YqEN4';
+DELETE FROM `place_external_ids` WHERE `provider` = 'google_places' AND `external_id` = 'ChIJ1YFfUKYEwhURkc_OpjkJxQg';
+DELETE FROM `place_external_ids` WHERE `provider` = 'google_places' AND `external_id` = 'ChIJHXldu8AbwhURLiacbGgOg78';
+DELETE FROM `place_external_ids` WHERE `provider` = 'google_places' AND `external_id` = 'ChIJB7Rt07UEwhUR_QAslBTpNco';
+DELETE FROM `place_external_ids` WHERE `provider` = 'google_places' AND `external_id` = 'ChIJlx9q6Q4bwhURFerTvQup53U';
+DELETE FROM `place_external_ids` WHERE `provider` = 'google_places' AND `external_id` = 'ChIJ8_qhozgFwhURon8ib7rSgLE';
+DELETE FROM `place_external_ids` WHERE `provider` = 'google_places' AND `external_id` = 'ChIJP41cGAAFwhURoH-86nN2Oq8';
+DELETE FROM `place_external_ids` WHERE `provider` = 'google_places' AND `external_id` = 'ChIJhUd1pxEPwhURcwrhRBdylgg';
+DELETE FROM `place_external_ids` WHERE `provider` = 'google_places' AND `external_id` = 'ChIJE7O_AbcEwhUR-Bu5iWDBlfI';
+DELETE FROM `place_external_ids` WHERE `provider` = 'google_places' AND `external_id` = 'ChIJJbwYCIcEwhUR7MA5ldffuQY';

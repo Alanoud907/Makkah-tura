@@ -24,8 +24,8 @@ DB = os.getenv('MAKKAH_W11_TEST_DB', 'makkah_tura_w11_test')
 assert DB not in ('makkah_tura', 'makkah_tura_db', 'makkah_tura_staging'), 'refusing a non-test database'
 MIGRATIONS = BACKEND / 'db' / 'migrations'
 APPLY = ('012_add_libraries_category.sql', '013_google_place_ids.sql', '014_markets_libraries_shops_DATA.sql',
-         '015_official_sources.sql', '016_source_aligned_texts_NEEDS_SPECIALIST.sql')
-UNDO = ('016_source_aligned_texts_NEEDS_SPECIALIST.rollback.sql', '015_official_sources.rollback.sql',
+         '015_official_sources.sql', '016_source_aligned_texts_NEEDS_SPECIALIST.sql', '018_google_place_ids_DATA.sql')
+UNDO = ('018_google_place_ids_DATA.rollback.sql', '016_source_aligned_texts_NEEDS_SPECIALIST.rollback.sql', '015_official_sources.rollback.sql',
         '014_markets_libraries_shops_DATA.rollback.sql', '013_google_place_ids.rollback.sql',
         '012_add_libraries_category.rollback.sql')
 MARKETS = {'مول جبل عمر (سوق الخليل)', 'الحجاز مول (مول الحجاز)', 'مول أبراج البيت (أبراج مكة)',
@@ -196,20 +196,19 @@ class FiveGapsRealDBTests(unittest.TestCase):
 
         service = GoogleRatingsService(enabled=True, billing_approved=True, api_key='test-only', daily_limit=5,
                                        transport=provider)
-        connection = connect()
-        connection.cursor().execute("INSERT INTO place_external_ids VALUES (6,'google_places','synthetic-place-id',"
-                                    "'2026-11-29','https://example.invalid/id')")
-        connection.commit()
-        connection.close()
+        mapped_ids = rows("SELECT place_id, external_id FROM place_external_ids WHERE provider='google_places'")
+        self.assertEqual(len(mapped_ids), 19)
+        self.assertEqual(len({r['external_id'] for r in mapped_ids}), 19)
+        self.assertNotIn(12, {r['place_id'] for r in mapped_ids})
         live = self.app.extensions['google_ratings']
         with patch.multiple(live, enabled=True, key=service.key, daily_limit=service.daily_limit, transport=provider):
             mapped = self.client.get('/places/6/external-ratings/google').get_json()['google']
-            unmapped = self.client.get('/places/7/external-ratings/google').get_json()['google']
+            unmapped = self.client.get('/places/12/external-ratings/google').get_json()['google']
         self.assertEqual((mapped['status'], mapped['rating'], mapped['user_rating_count']), ('available', 4.5, 7))
         self.assertEqual(mapped['attributions'], ['Synthetic'])
         self.assertEqual(mapped['attribution_links'], [{'provider': 'Synthetic', 'url': 'https://example.invalid/a'}])
         self.assertEqual((unmapped['status'], unmapped['rating']), ('unmapped', None))
-        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls, ['https://places.googleapis.com/v1/places/ChIJk7Q_TbcEwhURhUcJjk_50VU'])
         internal = next(p for p in self.places() if p['id'] == 6)
         self.assertEqual(internal['rating_source'], 'makkah_tura')
 
