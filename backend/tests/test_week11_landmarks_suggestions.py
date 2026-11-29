@@ -174,7 +174,7 @@ class CategoryTests(Base):
         self.assertEqual(LC.legacy_key('أسواق'), 'markets')
         self.assertNotIn('hotels', LC.CATEGORY_KEYS)
         self.assertEqual({c['key'] for c in LC.categories_payload()},
-                         {'historical', 'mosques', 'museums_culture', 'markets', 'sacred_sites'})
+                         {'historical', 'mosques', 'museums_culture', 'markets', 'libraries', 'sacred_sites'})
 
     def test_places_default_and_landmarks_scope_list_the_same_landmarks(self):
         everything = self.public_names()

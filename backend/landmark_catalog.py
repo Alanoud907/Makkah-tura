@@ -17,11 +17,12 @@ from production import SERVER_ERROR
 
 # key, Arabic, English, shown on the landmark map, sort order
 CATEGORIES = (
-    ('historical', 'معالم تاريخية', 'Historical landmarks', True, 1),
-    ('mosques', 'مساجد', 'Mosques', True, 2),
-    ('museums_culture', 'متاحف ومراكز ثقافية', 'Museums & cultural centres', True, 3),
-    ('markets', 'أسواق', 'Markets', True, 4),
-    ('sacred_sites', 'مشاعر مقدسة', 'Holy sites', True, 5),
+    ('historical', 'المعالم التاريخية', 'Historical landmarks', True, 1),
+    ('mosques', 'المساجد', 'Mosques', True, 2),
+    ('museums_culture', 'المتاحف', 'Museums', True, 3),
+    ('markets', 'الأسواق والمحلات', 'Markets and shops', True, 4),
+    ('libraries', 'المكتبات', 'Libraries', True, 5),
+    ('sacred_sites', 'المشاعر المقدسة', 'Holy sites', True, 6),
 )
 CATEGORY_KEYS = tuple(c[0] for c in CATEGORIES)
 LANDMARK_KEYS = frozenset(c[0] for c in CATEGORIES if c[3])
@@ -35,6 +36,9 @@ LEGACY_TO_KEY = {
     'تاريخية': 'historical', 'تاريخي': 'historical', 'طبيعية': 'historical', 'جبل': 'historical',
     'معالم تاريخية': 'historical', 'historical': 'historical',
     'أسواق': 'markets', 'سوق': 'markets', 'markets': 'markets',
+    'مكتبات': 'libraries', 'مكتبة': 'libraries', 'المكتبات': 'libraries', 'libraries': 'libraries',
+    'المعالم التاريخية': 'historical', 'المساجد': 'mosques', 'المتاحف': 'museums_culture',
+    'الأسواق والمحلات': 'markets', 'المشاعر المقدسة': 'sacred_sites',
     'متاحف': 'museums_culture', 'متحف': 'museums_culture', 'ثقافية': 'museums_culture',
     'museums_culture': 'museums_culture',
     'مشاعر': 'sacred_sites', 'مشاعر مقدسة': 'sacred_sites', 'sacred_sites': 'sacred_sites',
@@ -42,7 +46,7 @@ LEGACY_TO_KEY = {
 # New key -> legacy label stored in places.category for rows created after 003
 # (older clients keep working because they read the legacy text).
 KEY_TO_LEGACY = {'historical': 'تاريخية', 'mosques': 'دينية', 'museums_culture': 'متاحف',
-                 'markets': 'أسواق', 'sacred_sites': 'مشاعر'}
+                 'markets': 'أسواق', 'libraries': 'مكتبات', 'sacred_sites': 'مشاعر'}
 
 
 def is_missing_table(error):

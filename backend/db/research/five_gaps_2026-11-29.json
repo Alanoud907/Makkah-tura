@@ -1,0 +1,298 @@
+{
+ "verified_on": "2026-11-29",
+ "not_added": [
+  {
+   "name": "سوق العتيبية",
+   "reason": "لا إحداثيات من مصدر موثوق؛ صفحة اكتشف مكة تعطي 404"
+  },
+  {
+   "name": "مول الجوهرة",
+   "reason": "لا مصدر رسمي ولا مشغّل؛ عنصر OpenStreetMap واحد فقط"
+  }
+ ],
+ "places": [
+  {
+   "key": "jabal-omar-mall",
+   "category": "markets",
+   "name_ar": "مول جبل عمر (سوق الخليل)",
+   "name_en": "Jabal Omar Mall (Souk Al-Khalil)",
+   "latitude": 21.4212185,
+   "longitude": 39.8218555,
+   "coordinate_source": "https://www.openstreetmap.org/node/6317043467",
+   "coordinate_note": "© OpenStreetMap contributors (ODbL). عنصر shop=mall باسم «سوق الخليل».",
+   "source_name": "منصة اكتشف مكة (الهيئة الملكية لمدينة مكة المكرمة والمشاعر المقدسة)",
+   "source_url": "https://www.discovermakkah.sa/activities/shopping-in-mecca/alkhalil-market-jabal-omar",
+   "optional": false
+  },
+  {
+   "key": "al-hijaz-mall",
+   "category": "markets",
+   "name_ar": "الحجاز مول (مول الحجاز)",
+   "name_en": "Al-Hijaz Mall",
+   "latitude": 21.4236827,
+   "longitude": 39.7822213,
+   "coordinate_source": "https://www.openstreetmap.org/way/409328531",
+   "coordinate_note": "© OpenStreetMap contributors (ODbL). مركز مبنى المول؛ يوافق نقطة اكتشف مكة بفارق عشرات الأمتار.",
+   "source_name": "منصة اكتشف مكة (الهيئة الملكية لمدينة مكة المكرمة والمشاعر المقدسة)",
+   "source_url": "https://www.discovermakkah.sa/activities/shopping-in-mecca/al-hijaz-mall",
+   "optional": false
+  },
+  {
+   "key": "abraj-al-bait-mall",
+   "category": "markets",
+   "name_ar": "مول أبراج البيت (أبراج مكة)",
+   "name_en": "Abraj Al Bait Mall (Abraj Makkah)",
+   "latitude": 21.4195215,
+   "longitude": 39.8254269,
+   "coordinate_source": "https://www.discovermakkah.sa/activities/shopping-in-mecca/abraj-al-bait-mall",
+   "coordinate_note": "نقطة الخريطة الرسمية؛ ترخيص إعادة استخدامها يحتاج مراجعة.",
+   "source_name": "منصة اكتشف مكة (الهيئة الملكية لمدينة مكة المكرمة والمشاعر المقدسة)",
+   "source_url": "https://www.discovermakkah.sa/activities/shopping-in-mecca/abraj-al-bait-mall",
+   "optional": false
+  },
+  {
+   "key": "abdul-samad-al-qurashi",
+   "category": "markets",
+   "name_ar": "عبدالصمد القرشي – سوق الخليل",
+   "name_en": "Abdul Samad Al Qurashi – Souk Al-Khalil",
+   "latitude": 21.4212485,
+   "longitude": 39.8228282,
+   "coordinate_source": "https://www.openstreetmap.org/node/6286811155",
+   "coordinate_note": "© OpenStreetMap contributors (ODbL). عنصر shop=perfumery.",
+   "source_name": "وجهة جبل عمر (المشغّل): سوق الخليل 1",
+   "source_url": "https://jabalomardestination.com/en/souk-al-khalil-1/",
+   "optional": false
+  },
+  {
+   "key": "tomor-makkah",
+   "category": "markets",
+   "name_ar": "تمور مكة – سوق الخليل",
+   "name_en": "Tomor Makkah – Souk Al-Khalil",
+   "latitude": 21.4212185,
+   "longitude": 39.8218555,
+   "coordinate_source": "https://www.openstreetmap.org/node/6317043467",
+   "coordinate_note": "نقطة السوق الذي يضم المحل، لا باب المحل. © OpenStreetMap contributors (ODbL).",
+   "source_name": "وجهة جبل عمر (المشغّل): سوق الخليل 1",
+   "source_url": "https://jabalomardestination.com/en/souk-al-khalil-1/",
+   "optional": false
+  },
+  {
+   "key": "reef-perfumes",
+   "category": "markets",
+   "name_ar": "ريف للعطور – سوق الخليل",
+   "name_en": "Reef Perfumes – Souk Al-Khalil",
+   "latitude": 21.4212185,
+   "longitude": 39.8218555,
+   "coordinate_source": "https://www.openstreetmap.org/node/6317043467",
+   "coordinate_note": "نقطة السوق الذي يضم المحل، لا باب المحل. © OpenStreetMap contributors (ODbL).",
+   "source_name": "وجهة جبل عمر (المشغّل): سوق الخليل 1",
+   "source_url": "https://jabalomardestination.com/en/souk-al-khalil-1/",
+   "optional": false
+  },
+  {
+   "key": "hira-district-shops",
+   "category": "markets",
+   "name_ar": "متاجر الهدايا في حي حراء الثقافي",
+   "name_en": "Hira Cultural District Gift Shops",
+   "latitude": 21.4564072,
+   "longitude": 39.8690196,
+   "coordinate_source": "https://www.discovermakkah.sa/activities/landmarks/hara-cultural-district",
+   "coordinate_note": "نقطة الحي في الخريطة الرسمية، لا محل بعينه.",
+   "source_name": "منصة اكتشف مكة (الهيئة الملكية لمدينة مكة المكرمة والمشاعر المقدسة)",
+   "source_url": "https://www.discovermakkah.sa/activities/landmarks/hara-cultural-district",
+   "optional": false
+  },
+  {
+   "key": "haram-library",
+   "category": "libraries",
+   "name_ar": "مكتبة الحرم المكي الشريف (بطحاء قريش)",
+   "name_en": "Makkah Haram Library (Batha Quraish)",
+   "latitude": 21.3759714,
+   "longitude": 39.8342354,
+   "coordinate_source": "https://www.discovermakkah.sa/activities/landmarks/the-grand-mosque-library",
+   "coordinate_note": "نقطة الخريطة الرسمية؛ ترخيص إعادة استخدامها يحتاج مراجعة.",
+   "source_name": "مكتبة الحرم المكي الشريف (الجهة المشرفة)",
+   "source_url": "https://library.gph.gov.sa/ar/about-library/about-us/",
+   "optional": false
+  },
+  {
+   "key": "grand-mosque-library",
+   "category": "libraries",
+   "name_ar": "مكتبة المسجد الحرام",
+   "name_en": "Grand Mosque Library",
+   "latitude": 21.4214427,
+   "longitude": 39.8241747,
+   "coordinate_source": "https://www.openstreetmap.org/node/5077756747",
+   "coordinate_note": "© OpenStreetMap contributors (ODbL).",
+   "source_name": "مكتبة المسجد الحرام (الجهة المشرفة)",
+   "source_url": "https://library.gph.gov.sa/ar/about-library/the-grand-mosque-library/",
+   "optional": false
+  },
+  {
+   "key": "ibn-baz-library",
+   "category": "libraries",
+   "name_ar": "مكتبة ابن باز العامة",
+   "name_en": "Ibn Baz Public Library",
+   "latitude": 21.4216106,
+   "longitude": 39.8562172,
+   "coordinate_source": "https://www.openstreetmap.org/node/2707142102",
+   "coordinate_note": "© OpenStreetMap contributors (ODbL). يُؤكد ميدانيًا أنه المقر الحالي.",
+   "source_name": "مركز ابن باز العلمي العالمي",
+   "source_url": "https://binbazsgc.org/Mjalat/Mjalat4",
+   "optional": false
+  },
+  {
+   "key": "makkah-library",
+   "category": "libraries",
+   "name_ar": "مكتبة مكة المكرمة",
+   "name_en": "Makkah Al-Mukarramah Library",
+   "latitude": 21.4249279,
+   "longitude": 39.8299404,
+   "coordinate_source": "https://www.openstreetmap.org/way/187609532",
+   "coordinate_note": "© OpenStreetMap contributors (ODbL).",
+   "source_name": "صحيفة الاقتصادية (22-09-2017)",
+   "source_url": "https://www.aleqt.com/2017/09/22/article_1255506.html",
+   "optional": true
+  }
+ ],
+ "landmark_sources": {
+  "6": {
+   "name": "المسجد الحرام",
+   "old_url": "https://en.wikipedia.org/wiki/Masjid_al-Haram",
+   "source_name": "منصة اكتشف مكة (الهيئة الملكية لمدينة مكة المكرمة والمشاعر المقدسة)",
+   "source_url": "https://www.discovermakkah.sa/activities/landmarks/al-masjid-al-haram",
+   "text_changed": [
+    "historical_info",
+    "historical_info_en"
+   ],
+   "specialist_review": "pending"
+  },
+  "7": {
+   "name": "غار حراء",
+   "old_url": "https://ar.wikipedia.org/wiki/غار_حراء",
+   "source_name": "الهيئة الملكية لمدينة مكة المكرمة والمشاعر المقدسة",
+   "source_url": "https://www.rcmc.gov.sa/historical-sites/jabal-and-ghar-hiraa-makkah",
+   "text_changed": [
+    "description",
+    "description_en",
+    "historical_info",
+    "historical_info_en"
+   ],
+   "specialist_review": "pending"
+  },
+  "8": {
+   "name": "جبل النور",
+   "old_url": "https://en.wikipedia.org/wiki/Jabal_al-Nour",
+   "source_name": "الهيئة الملكية لمدينة مكة المكرمة والمشاعر المقدسة",
+   "source_url": "https://www.rcmc.gov.sa/historical-sites/jabal-and-ghar-hiraa-makkah",
+   "text_changed": [
+    "description",
+    "description_en",
+    "historical_info",
+    "historical_info_en"
+   ],
+   "specialist_review": "pending"
+  },
+  "9": {
+   "name": "جبل ثور",
+   "old_url": "https://en.wikipedia.org/wiki/Jabal_Thawr",
+   "source_name": "الهيئة الملكية لمدينة مكة المكرمة والمشاعر المقدسة",
+   "source_url": "https://www.rcmc.gov.sa/historical-sites/jabal-and-ghar-thawr-makkah",
+   "text_changed": [
+    "description",
+    "description_en"
+   ],
+   "specialist_review": "pending"
+  },
+  "10": {
+   "name": "منى",
+   "old_url": "https://en.wikipedia.org/wiki/Mina,_Saudi_Arabia",
+   "source_name": "منصة اكتشف مكة (الهيئة الملكية لمدينة مكة المكرمة والمشاعر المقدسة)",
+   "source_url": "https://www.discovermakkah.sa/activities/landmarks/mina",
+   "text_changed": [
+    "description",
+    "description_en"
+   ],
+   "specialist_review": "pending"
+  },
+  "11": {
+   "name": "مسجد الخيف",
+   "old_url": "https://discovermakkah.sa/en/places-worth-visiting/landmarks/al-khaif-mosque",
+   "source_name": "منصة اكتشف مكة (الهيئة الملكية لمدينة مكة المكرمة والمشاعر المقدسة)",
+   "source_url": "https://www.discovermakkah.sa/activities/landmarks/al-khaif-mosque",
+   "text_changed": [],
+   "specialist_review": "pending"
+  },
+  "12": {
+   "name": "مزدلفة",
+   "old_url": "https://en.wikipedia.org/wiki/Muzdalifah",
+   "source_name": "منصة اكتشف مكة (الهيئة الملكية لمدينة مكة المكرمة والمشاعر المقدسة)",
+   "source_url": "https://www.discovermakkah.sa/activities/landmarks/muzdalifah",
+   "text_changed": [],
+   "specialist_review": "pending"
+  },
+  "13": {
+   "name": "مسجد المشعر الحرام",
+   "old_url": "https://en.wikipedia.org/wiki/Al-Mash%27ar_al-Haram_Mosque",
+   "source_name": "الهيئة الملكية لمدينة مكة المكرمة والمشاعر المقدسة",
+   "source_url": "https://www.rcmc.gov.sa/historical-sites/masjid-al-mashar-al-haram",
+   "text_changed": [],
+   "specialist_review": "pending"
+  },
+  "14": {
+   "name": "جبل عرفات (جبل الرحمة)",
+   "old_url": "https://en.wikipedia.org/wiki/Mount_Arafat",
+   "source_name": "الهيئة الملكية لمدينة مكة المكرمة والمشاعر المقدسة",
+   "source_url": "https://www.rcmc.gov.sa/historical-sites/jabal-al-rahmah-makkah",
+   "text_changed": [
+    "description",
+    "description_en"
+   ],
+   "specialist_review": "pending"
+  },
+  "15": {
+   "name": "مسجد نمرة",
+   "old_url": "https://en.wikipedia.org/wiki/Masjid_al-Namirah",
+   "source_name": "الهيئة الملكية لمدينة مكة المكرمة والمشاعر المقدسة",
+   "source_url": "https://www.rcmc.gov.sa/historical-sites/masjid-namirah-makkah",
+   "text_changed": [
+    "description",
+    "description_en"
+   ],
+   "specialist_review": "pending"
+  },
+  "16": {
+   "name": "مسجد التنعيم (مسجد عائشة)",
+   "old_url": "https://en.wikipedia.org/wiki/Masjid_at-Taneem",
+   "source_name": "وزارة الشؤون الإسلامية والدعوة والإرشاد",
+   "source_url": "https://www.moia.gov.sa/MediaCenter/News/Pages/22081445_7.aspx",
+   "text_changed": [
+    "description",
+    "description_en"
+   ],
+   "specialist_review": "pending"
+  },
+  "17": {
+   "name": "مسجد الجن",
+   "old_url": "https://en.wikipedia.org/wiki/Mosque_of_the_Jinn",
+   "source_name": "الهيئة الملكية لمدينة مكة المكرمة والمشاعر المقدسة",
+   "source_url": "https://www.rcmc.gov.sa/historical-sites/masjid-al-jinn-makkah",
+   "text_changed": [
+    "description",
+    "description_en"
+   ],
+   "specialist_review": "pending"
+  },
+  "20": {
+   "name": "معرض عمارة الحرمين الشريفين",
+   "old_url": "https://www.arabnews.pk/node/2604424",
+   "source_name": "منصة اكتشف مكة (الهيئة الملكية لمدينة مكة المكرمة والمشاعر المقدسة)",
+   "source_url": "https://www.discovermakkah.sa/activities/landmarks/exhibition-of-the-architecture-of-the-two-holy-mosques",
+   "text_changed": [
+    "description",
+    "description_en"
+   ],
+   "specialist_review": "pending"
+  }
+ }
+}

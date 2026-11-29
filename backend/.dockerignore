@@ -16,6 +16,7 @@
 !landmark_catalog.py
 !recognition_v3.py
 !place_suggestions.py
+!google_ratings.py
 !public_place_assets/
 !public_place_assets/*.png
 !public_place_assets/*.jpg
