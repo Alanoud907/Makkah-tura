@@ -1,0 +1,18 @@
+{
+  "place_id": 29,
+  "name_ar": "مكتبة المسجد الحرام",
+  "name_en": "Grand Mosque Library",
+  "asset": "makkah_grand_mosque_library.jpg",
+  "author": "M sh شراونة محمد",
+  "source": "https://commons.wikimedia.org/wiki/File:مكتبة_المسجد_الحرام_في_مكة_المكرمة.jpg",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "date_photographed": "2023-03-29",
+  "modifications": "Orientation normalized from EXIF, resized and recompressed; EXIF removed. No crop.",
+  "sha256": "dc692046caf70ba99cbfddcb39a01a27e06bec6dd8338fa324a98123658138e2",
+  "state": "unlinked-static-asset",
+  "database_asset_key": "assets/images/places/makkah_grand_mosque_library.jpg",
+  "flask_asset_target": "backend/public_place_assets/makkah_grand_mosque_library.jpg",
+  "expected_public_path": "/media/places/makkah_grand_mosque_library.jpg",
+  "original_local_sha256": "04b5e1c64c093f2b701654e3fa3ddb3306a03b93355889436b338b6c99981a7c"
+}
