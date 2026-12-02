@@ -42,6 +42,7 @@ from heritage_content import register_heritage_routes
 import landmark_catalog
 import recognition_v3
 from place_suggestions import register_suggestion_routes
+from google_ratings import register_google_ratings
 from admin_content import register_admin_content
 from flask import Flask, jsonify, request
 from public_images import configure_images
@@ -3401,6 +3402,8 @@ configure_recognition_access(app, lambda: _read_auth_user(optional=False), audit
 configure_auth_rate_limit(app, audit_recognition, read_user=lambda: _read_auth_user(optional=False),
                           connect=lambda: get_db_connection())
 register_recognition(app, get_db_connection, lambda: client)
+# Google Maps ratings: off unless billing is approved and a server key and daily limit are set.
+register_google_ratings(app, lambda: get_db_connection())
 app.config['MAX_CONTENT_LENGTH'] = 12 * 1024 * 1024
 
 @app.errorhandler(413)

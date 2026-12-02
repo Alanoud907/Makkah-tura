@@ -216,7 +216,7 @@ class DeploymentFilesTests(unittest.TestCase):
         dockerfile = (BACKEND / 'Dockerfile').read_text()
         copies = [line.split()[1:-1] for line in dockerfile.splitlines() if line.startswith('COPY ')]
         allowed = {'requirements.txt', 'requirements.lock', 'app.py', 'database.py', 'admin_content.py',
-                   'review_content.py', 'production.py', 'public_images.py', 'recognition_access.py',
+                   'review_content.py', 'production.py', 'public_images.py', 'recognition_access.py', 'google_ratings.py',
                    'auth_rate_limit.py', 'heritage_content.py', 'landmark_catalog.py', 'recognition_v3.py', 'place_suggestions.py',
                    'public_place_assets/', 'gunicorn.conf.py'}
         self.assertEqual({name for group in copies for name in group}, allowed)
