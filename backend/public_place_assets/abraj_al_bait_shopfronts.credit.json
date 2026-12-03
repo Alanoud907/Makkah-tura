@@ -1,0 +1,23 @@
+{
+  "place_id": 23,
+  "asset": "abraj_al_bait_shopfronts.jpg",
+  "date_photographed": "2026-06-13 (Asia/Riyadh)",
+  "location_ar": "واجهات المتاجر في الممر السفلي بمجمع أبراج البيت",
+  "location_en": "Shopfronts in the Clock Towers lower-level passage",
+  "source_image": "https://panoramax.openstreetmap.fr/derivates/85/c4/06/ba/2ce8-4c32-bf38-19225b96049a/sd.jpg",
+  "source_sha256": "121c13135a40d09a56e19c2ea34202cbacf61e597c12c16dfe2baf319e9f0e30",
+  "sha256": "d9da30d4f21cfd5e7637c233154bca88b68c53a308162ed4b9052752a6f064c1",
+  "modifications": "CC BY-SA 4.0. Panoramax SD version. EXIF removed and attribution metadata added. Pixels unchanged.",
+  "credit": {
+    "title": "واجهات متاجر أبراج البيت | Shopfronts at the Clock Towers",
+    "author": "Danil",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source_url": "https://api.panoramax.xyz/api/collections/729e8d9f-1afc-4986-8f01-291343ea2419/items/85c406ba-2ce8-4c32-bf38-19225b96049a",
+    "source_name": "Panoramax",
+    "image_url": "https://makkah-tura.makkah-tura.prod.page/media/places/abraj_al_bait_shopfronts.jpg",
+    "attribution_required": true
+  },
+  "database_asset_key": "assets/images/places/abraj_al_bait_shopfronts.jpg",
+  "expected_public_path": "/media/places/abraj_al_bait_shopfronts.jpg"
+}
