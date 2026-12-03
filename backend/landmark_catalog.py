@@ -101,7 +101,12 @@ INVERSE_RELATION = {'located_on': 'contains', 'part_of': 'includes', 'related': 
 
 def _read_relations(cursor):
     try:
-        cursor.execute('SELECT place_id, related_place_id, relation FROM place_relations ORDER BY place_id, related_place_id')
+        cursor.execute(
+            'SELECT r.place_id, r.related_place_id, r.relation FROM place_relations r '
+            'JOIN places a ON a.id = r.place_id AND a.catalog_listed = 1 '
+            'JOIN places b ON b.id = r.related_place_id AND b.catalog_listed = 1 '
+            'ORDER BY r.place_id, r.related_place_id'
+        )
         rows = cursor.fetchall()
     except Exception:
         return {}

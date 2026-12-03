@@ -1565,6 +1565,8 @@ def _read_places(place_id=None):
             """
         if place_id is not None:
             query += " WHERE p.id = %s"
+        else:
+            query += " WHERE p.catalog_listed = 1"
         query += " ORDER BY p.id"
         cursor.execute(query, (place_id,) if place_id is not None else ())
 
