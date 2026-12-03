@@ -1,0 +1,23 @@
+{
+  "credit": {
+    "place_id": 21,
+    "image": "assets/images/places/souk_al_khalil_1_hilton_frontage.jpg",
+    "title": "واجهة سوق الخليل 1 تحت هيلتون سويتس | Souk Al-Khalil 1 frontage",
+    "author": "asturksever",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source_name": "Mapillary via Wikimedia Commons",
+    "source_url": "https://commons.wikimedia.org/?curid=200139190",
+    "attribution_required": 1,
+    "identity_evidence": "Bilingual Souk Al Khalil and Hilton Suites Jabal Omar signs identify the S1 frontage. Cropped and recompressed from a Wikimedia resize."
+  },
+  "capture_date": "2026-03-24",
+  "source_mapillary": "https://www.mapillary.com/app/?pKey=3300876100074590",
+  "photographer_profile": "https://www.mapillary.com/app/user/asturksever",
+  "reference_operator": "https://jabalomardestination.com/en/souk-al-khalil-1/",
+  "reference_building": "https://argaamplus.s3.amazonaws.com/9afcb8bf-35f7-43b1-93cf-967c42666a9e.pdf#page=28",
+  "modifications": "Cropped to show the Souk Al Khalil and Hilton Suites signs; recompressed; embedded attribution. Source is a Wikimedia resize of a Mapillary photo.",
+  "source_sha256": "bfaef148ddf620d5021e3492e2b54324d7f00e5a8dac5cf845a0389d64acfc12",
+  "sha256": "2fa7a87f624efc210df152a2173c13bb7b840026eeec686ec88f87a1011aaf1c",
+  "public_url": "https://makkah-tura.makkah-tura.prod.page/media/places/souk_al_khalil_1_hilton_frontage.jpg"
+}
