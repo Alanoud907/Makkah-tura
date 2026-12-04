@@ -1,0 +1,15 @@
+{
+  "place_id": 33,
+  "image": "assets/images/places/makkah_al_mukarramah_library_mortel.jpg",
+  "title": "Site of the birthplace of the Prophet Muhammad, Mecca, Saudi Arabia",
+  "author": "Richard Mortel",
+  "license": "CC BY 2.0",
+  "license_url": "https://creativecommons.org/licenses/by/2.0/",
+  "source_name": "Wikimedia Commons",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Site_of_the_birthplace_of_the_Prophet_Muhammad,_Mecca,_Saudi_Arabia.jpg",
+  "attribution_required": 1,
+  "identity_evidence": "Wikimedia Commons depicts Makkah Al-Mukarramah Library; façade sign identifies the building. Resized to 1280 px and JPEG recompressed. The interfaces may crop it for display.",
+  "original_url": "https://www.flickr.com/photos/43714545@N06/50703341051/",
+  "asset_sha256": "ee822dff18c22b516b14d86f465f6e7d076e101e295e6d2430dc0107cab8a0b1",
+  "original_sha256": "ce3cb5660fe021f47ae2f92a416f2a924b91b619bdab5e2c7f5e6eea4480aa63"
+}

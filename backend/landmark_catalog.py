@@ -7,7 +7,8 @@ Hotels were removed for good (migration 005, supervisor's requirement of week 11
 category any more. A leftover link to an unknown key (e.g. a database that has not run 005 yet) keeps
 `show_on_landmark_map` false, so such a row never reaches the landmark map or `?scope=landmarks`.
 """
-from urllib.parse import quote
+import re
+from urllib.parse import parse_qs, quote, urlsplit
 
 from flask import jsonify, request
 from mysql.connector import errorcode
@@ -121,11 +122,40 @@ def _read_relations(cursor):
     return relations
 
 
+def _read_verified_maps_links(cursor):
+    # Legacy rows with a generic documentation URL keep their existing name-based links.
+    try:
+        cursor.execute(
+            "SELECT place_id, external_id, source_url FROM place_external_ids "
+            "WHERE provider='google_places' AND source_url LIKE %s",
+            ('https://www.google.com/maps/search/?%',),
+        )
+        rows = cursor.fetchall()
+        links = {}
+        for row in rows:
+            external_id = row['external_id'] or ''
+            source_url = row['source_url']
+            if not re.fullmatch(r'[A-Za-z0-9_-]{10,255}', external_id):
+                continue
+            url = urlsplit(source_url)
+            params = parse_qs(url.query)
+            if ((url.scheme, url.netloc, url.path) == ('https', 'www.google.com', '/maps/search/')
+                    and not url.fragment and params.get('api') == ['1']
+                    and params.get('query_place_id') == [external_id] and len(params.get('query', [])) == 1):
+                links[int(row['place_id'])] = source_url
+        return links
+    except MySQLError as error:
+        if not is_missing_table(error):
+            raise
+        return {}
+
+
 def annotate(places, cursor):
     """Adds category_key, categories, show_on_landmark_map, related_places, google_maps_url
     and rating_source to rows read from `places`. Never drops or reorders rows."""
     links = _read_links(cursor) if cursor is not None else None
     relations = _read_relations(cursor) if cursor is not None else {}
+    maps_links = _read_verified_maps_links(cursor) if cursor is not None else {}
     for place in places:
         pid = int(place['id'])
         linked = (links or {}).get(pid)
@@ -140,7 +170,7 @@ def annotate(places, cursor):
         # A place with no known category stays on the map; a link to an unknown key (stale 'hotels') hides it.
         place['show_on_landmark_map'] = all(k in LANDMARK_KEYS for k in keys)
         place['related_places'] = relations.get(pid, [])
-        place['google_maps_url'] = google_maps_url(place)
+        place['google_maps_url'] = maps_links.get(pid) or google_maps_url(place)
         place['rating_source'] = 'makkah_tura'
     return places
 
